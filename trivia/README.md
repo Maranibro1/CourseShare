@@ -1,0 +1,69 @@
+# QuizHive
+
+Live multiplayer trivia in yellow, white and black. One person hosts on a big
+screen; everyone else joins on their phone with a **6-digit game PIN**, a
+**link** or a **QR code**, races the clock, and climbs the leaderboard.
+
+## What it does
+
+- **Make your own trivia.** It asks, step by step:
+  1. What's the name of your trivia?
+  2. What's the topic?
+  3. Your questions: each one has 2 to 4 options. Tap the letter of the right
+     one, and pick how long players get (10, 20, 30 or 60 seconds).
+
+  Trivias you make are saved in your browser under **Your trivias**, so you can
+  host them again or edit them later. A half-finished trivia is kept as a draft.
+- **Or use a ready-made trivia.** Five come built in (General Knowledge,
+  Science, Geography, Football, Tech & Internet). Host one as it is, or edit a
+  copy. Add more in `library.js`.
+- **Invite players.** The lobby shows the game PIN, a join link with a Copy
+  button, and a QR code. Players appear on the host's screen as they join; tap a
+  name to remove someone.
+- **Play.** The question and its options show on the host's screen *and* on
+  every player's phone. Players tap their answer before the timer runs out. The
+  question closes early once everyone has answered.
+- **Scoring.** A right answer is worth 1000 points if instant, sliding to 500 at
+  the buzzer. Two or more right in a row adds a streak bonus (+100 each, up to
+  +500). After each question the host's screen shows how many picked each
+  option and the top 5.
+- **XP and the final leaderboard.** At the end there's a podium and a full
+  leaderboard. Everyone earns XP: 25 for playing, 10 per right answer, 1 per 20
+  points, and a podium bonus (150 / 100 / 50). Each phone keeps its player's
+  total XP and level (300 XP per level) between games.
+
+## Run it
+
+Needs Node 18 or newer.
+
+```bash
+cd trivia
+npm install
+npm start
+```
+
+Open <http://localhost:3000> on the computer you'll host from. The server also
+prints its Wi-Fi address (like `http://192.168.1.20:3000`); when you host from
+`localhost`, the join link and QR code use that address automatically, so phones
+on the same Wi-Fi can join. Set `PORT` to use another port.
+
+To let people join from anywhere, deploy it to any Node host (Render, Railway,
+Fly.io, a VPS…) with `npm install` as the build command and `npm start` as the
+start command. Run a single instance: games live in the server's memory (they're
+forgotten after 3 idle hours, or if the server restarts).
+
+## Tests
+
+```bash
+npm test
+```
+
+## How it's built
+
+- `game.js`: the rules (joining, answering, scoring, streaks, ranks, XP), with
+  no networking, so it's easy to test.
+- `server.js`: a plain Node HTTP server. A JSON API for actions, and
+  Server-Sent Events push each screen its own view of the game, so players never
+  receive the right answer before the reveal.
+- `library.js`: the ready-made trivias.
+- `public/`: the web app. Plain HTML, CSS and JavaScript, no build step.
