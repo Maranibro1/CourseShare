@@ -1,16 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { FieldBackground } from '../components/Art';
 import { IStop } from '../components/Icons';
 import { Empty, TopBar } from '../components/ui';
 import { SPORTS, SPORT_BY_ID, type SportId } from '../data/sports';
-import { gameLength } from '../data/world';
+import { gameLength } from '../data/time';
 import { clock } from '../lib/format';
 import { saveMedia } from '../lib/persist';
 import { uid } from '../lib/rng';
 import { useApp } from '../lib/store';
-import type { Game } from '../lib/types';
-import { featuredLive, gameStatus, liveEvents, liveMinute, teamById, useView } from '../lib/view';
+import { gameStatus, liveMinute, teamById, useView } from '../lib/view';
 import { TeamBadge } from './Teams';
 
 function useNow(ms: number) {
@@ -22,57 +21,49 @@ function useNow(ms: number) {
   return now;
 }
 
-function liveScore(g: Game, home: string, away: string, now: number) {
-  const minute = liveMinute(g, now);
-  const evs = liveEvents(g, home, away).filter((e) => e.minute <= minute);
-  const hs = evs.filter((e) => e.side === 'home').reduce((n, e) => n + e.points, 0);
-  const as = evs.filter((e) => e.side === 'away').reduce((n, e) => n + e.points, 0);
-  return { minute, evs, hs, as };
-}
-
+/** Games made by accounts on this phone that are on now or later today. Nothing is simulated. */
 export function Live() {
   const nav = useNavigate();
   const v = useView();
-  const now = useNow(10_000);
+  const now = useNow(15_000);
   const [sport, setSport] = useState<SportId | 'all'>('all');
-  const featured = useMemo(() => featuredLive(v, now), [v, now]);
-  const others = v.games.filter((g) => g.streamed && gameStatus(g, now) === 'live');
-  const all = [...featured, ...others].filter((g) => sport === 'all' || g.sport === sport);
-  const later = v.games.filter((g) => g.streamed && g.at > now && g.at < now + 24 * 3_600_000 && (sport === 'all' || g.sport === sport)).slice(0, 8);
+  const match = (id: SportId) => sport === 'all' || id === sport;
+  const live = v.games.filter((g) => gameStatus(g, now) === 'live' && match(g.sport));
+  const later = v.games.filter((g) => g.at > now && g.at < now + 7 * 24 * 3_600_000 && match(g.sport)).slice(0, 12);
 
   return (
-    <div className="screen no-nav">
-      <TopBar title="Live" right={<button className="btn warm sm" onClick={() => nav('/go-live')}>🔴 Go live</button>} />
+    <div className="screen">
+      <TopBar title="Live" right={<button className="btn warm sm" onClick={() => nav('/go-live')}>🎥 Record</button>} />
       <div className="chips">
         <button className={`chip${sport === 'all' ? ' on' : ''}`} onClick={() => setSport('all')}>All</button>
         {SPORTS.map((x) => (
           <button key={x.id} className={`chip${sport === x.id ? ' on' : ''}`} onClick={() => setSport(x.id)}>{x.emoji} {x.name}</button>
         ))}
       </div>
-      {all.length === 0 && <Empty emoji="📺" title="Nothing live right now" />}
+      {live.length === 0 && (
+        <Empty
+          emoji="📺"
+          title="Nothing on right now"
+          body="Games appear here while they’re being played. They come from leagues, clubs and coaches with accounts on this phone."
+        />
+      )}
       <div className="stack-sm">
-        {all.map((g) => {
+        {live.map((g) => {
           const home = teamById(v, g.homeId);
           const away = teamById(v, g.awayId);
           if (!home || !away) return null;
-          const sc = liveScore(g, home.name, away.name, now);
-          const len = gameLength(g.sport);
-          const over = sc.minute >= len;
           return (
             <Link key={g.id} to={`/watch/${g.id}`} className="card tap" style={{ padding: 0, overflow: 'hidden' }}>
-              <div style={{ position: 'relative', height: 120, background: SPORT_BY_ID[g.sport].color }}>
+              <div style={{ position: 'relative', height: 110, background: SPORT_BY_ID[g.sport].color }}>
                 <div className="field-graphic" style={{ position: 'absolute', inset: 0, aspectRatio: 'auto', borderRadius: 0, boxShadow: 'none', opacity: 0.85 }}>
                   <FieldBackground sport={SPORT_BY_ID[g.sport]} />
                 </div>
-                <span className={`tag ${over ? 'dark' : 'live'}`} style={{ position: 'absolute', top: 10, left: 10 }}>
-                  {over ? 'FULL TIME' : `LIVE · ${Math.min(sc.minute, len)}'`}
-                </span>
-                <span style={{ position: 'absolute', right: 12, bottom: 6, fontSize: 40 }}>{SPORT_BY_ID[g.sport].emoji}</span>
+                <span className="tag live" style={{ position: 'absolute', top: 10, left: 10 }}>ON NOW · {liveMinute(g, now)}'</span>
               </div>
               <div className="row" style={{ padding: 12 }}>
                 <TeamBadge team={home} size={32} />
                 <b className="grow ellipsis">{home.name}</b>
-                <span className="display" style={{ fontSize: 22 }}>{sc.hs} – {sc.as}</span>
+                <span className="display" style={{ fontSize: 22 }}>{g.homeScore ?? 0} – {g.awayScore ?? 0}</span>
                 <b className="grow ellipsis" style={{ textAlign: 'right' }}>{away.name}</b>
                 <TeamBadge team={away} size={32} />
               </div>
@@ -82,51 +73,42 @@ export function Live() {
       </div>
       {later.length > 0 && (
         <div className="section">
-          <div className="section-head"><h3>Coming up today</h3></div>
+          <div className="section-head"><h3>Coming up</h3></div>
           <div className="card" style={{ padding: '4px 12px' }}>
             {later.map((g) => (
               <Link key={g.id} to={`/game/${g.id}`} className="list-item">
                 <span style={{ fontSize: 22 }}>{SPORT_BY_ID[g.sport].emoji}</span>
                 <span className="grow small bold ellipsis">{teamById(v, g.homeId)?.name} vs {teamById(v, g.awayId)?.name}</span>
-                <span className="tiny muted">{new Date(g.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>
+                <span className="tiny muted">{new Date(g.at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</span>
               </Link>
             ))}
           </div>
         </div>
       )}
-      <p className="tiny muted center" style={{ marginTop: 14 }}>
-        Featured games are sample broadcasts with live play-by-play from the community. Film your own with Go live.
-      </p>
+      <div className="card flat section small">
+        <b>About live video</b>
+        <div style={{ marginTop: 4 }}>
+          Recording a game with a burned-in scoreboard works now and saves to your highlights. Streaming video to other phones needs a streaming server, which is the next step for the app.
+        </div>
+      </div>
     </div>
   );
 }
 
-const REACTIONS = ['🔥', '👏', '😱', '💪', '🙌', '⚡'];
-
 export function Watch() {
   const { id = '' } = useParams();
   const v = useView();
-  const now = useNow(3_000);
-  const [floating, setFloating] = useState<{ id: number; e: string; x: number }[]>([]);
-  const g = useMemo(() => featuredLive(v, now).find((x) => x.id === id) ?? v.games.find((x) => x.id === id), [v, id, now]);
-  if (!g) return <div className="screen no-nav"><TopBar title="Live" /><Empty emoji="📺" title="This broadcast has ended" body="Featured games change every two hours." /></div>;
-
+  const now = useNow(5_000);
+  const g = v.games.find((x) => x.id === id);
+  if (!g) return <div className="screen no-nav"><TopBar title="Live" /><Empty emoji="📺" title="Game not found" body="The organiser may have removed it." /></div>;
   const sp = SPORT_BY_ID[g.sport];
   const home = teamById(v, g.homeId);
   const away = teamById(v, g.awayId);
-  if (!home || !away) return null;
+  if (!home || !away) return <div className="screen no-nav"><TopBar title="Live" /><Empty emoji="📺" title="Teams not found" /></div>;
   const len = gameLength(g.sport);
-  const own = Boolean(g.mine);
-  const sc = own ? { minute: liveMinute(g, now), evs: [], hs: g.homeScore ?? 0, as: g.awayScore ?? 0 } : liveScore(g, home.name, away.name, now);
-  const over = sc.minute >= len;
-  const progress = Math.min(1, sc.minute / len);
-  const last = sc.evs[sc.evs.length - 1];
-
-  function react(e: string) {
-    const item = { id: Date.now() + Math.random(), e, x: 10 + Math.random() * 80 };
-    setFloating((f) => [...f.slice(-12), item]);
-    window.setTimeout(() => setFloating((f) => f.filter((x) => x.id !== item.id)), 1800);
-  }
+  const status = gameStatus(g, now);
+  const minute = liveMinute(g, now);
+  const progress = status === 'final' ? 1 : status === 'live' ? Math.min(1, minute / len) : 0;
 
   return (
     <div className="screen no-nav">
@@ -135,57 +117,20 @@ export function Watch() {
         <FieldBackground sport={sp} />
         <div className="overlay-score">
           <span className="row" style={{ gap: 6 }}><TeamBadge team={home} size={26} /> {home.short}</span>
-          <span className="display" style={{ fontSize: 24 }}>{sc.hs} – {sc.as}</span>
+          <span className="display" style={{ fontSize: 24 }}>{g.homeScore ?? 0} – {g.awayScore ?? 0}</span>
           <span className="row" style={{ gap: 6 }}>{away.short} <TeamBadge team={away} size={26} /></span>
         </div>
-        {!over && (
-          <span
-            key={sc.evs.length}
-            style={{
-              position: 'absolute',
-              left: `${20 + ((sc.minute * 37) % 60)}%`,
-              top: `${35 + ((sc.minute * 53) % 40)}%`,
-              fontSize: 30,
-              transition: 'left 2.5s ease, top 2.5s ease',
-              filter: 'drop-shadow(0 4px 6px rgba(0,0,0,.4))',
-            }}
-          >
-            {sp.emoji}
-          </span>
-        )}
-        <span className={`tag ${over ? 'dark' : 'live'}`} style={{ position: 'absolute', bottom: 10, left: 10 }}>
-          {over ? 'FULL TIME' : `LIVE · ${sc.minute}'`}
+        <span className={`tag ${status === 'live' ? 'live' : 'dark'}`} style={{ position: 'absolute', bottom: 10, left: 10 }}>
+          {status === 'live' ? `ON NOW · ${minute}'` : status === 'final' ? 'FULL TIME' : 'NOT STARTED'}
         </span>
-        {floating.map((f) => (
-          <span key={f.id} className="floaty" style={{ position: 'absolute', bottom: 10, left: `${f.x}%`, fontSize: 30 }}>{f.e}</span>
-        ))}
       </div>
       <div className="bar" style={{ marginTop: 10 }}>
         <i style={{ width: `${progress * 100}%` }} />
       </div>
-      {last && !over && (
-        <div className="card section" style={{ background: '#14102E', color: '#fff' }}>
-          <div className="tiny bold" style={{ opacity: 0.7 }}>LATEST · {last.minute}'</div>
-          <div className="bold">{last.text}</div>
-        </div>
-      )}
-      <div className="row between section" style={{ gap: 6 }}>
-        {REACTIONS.map((e) => (
-          <button key={e} className="icon-btn" style={{ fontSize: 22, background: '#fff', boxShadow: 'var(--shadow-sm)' }} onClick={() => react(e)} aria-label={`React ${e}`}>{e}</button>
-        ))}
+      <div className="card section small">
+        The score here is the one the organiser enters. Live video isn’t streamed yet: it needs the streaming server described in the app’s next steps.
       </div>
-      <div className="section-head section"><h3>Play-by-play</h3></div>
-      <div className="card" style={{ padding: '4px 12px' }}>
-        {own && <p className="small muted" style={{ padding: 10 }}>The organiser updates the score from the game page.</p>}
-        {!own && sc.evs.length === 0 && <p className="small muted" style={{ padding: 10 }}>Kick-off! No scores yet.</p>}
-        {[...sc.evs].reverse().map((e, i) => (
-          <div key={i} className="list-item">
-            <span className="tag" style={{ minWidth: 42, justifyContent: 'center' }}>{e.minute}'</span>
-            <span className="grow small bold">{e.text}</span>
-            <span className="tiny muted">+{e.points}</span>
-          </div>
-        ))}
-      </div>
+      <Link to={`/game/${g.id}`} className="btn soft block section">Game details and tickets</Link>
     </div>
   );
 }
@@ -381,7 +326,7 @@ export function GoLive() {
 
   return (
     <div className="screen no-nav">
-      <TopBar title="Go live" sub={`${sp.emoji} Film your game with a live scoreboard`} />
+      <TopBar title="Record a game" sub={`${sp.emoji} Film with a live scoreboard. Saved to your highlights.`} />
       <div className="camera-view" style={{ aspectRatio: status === 'idle' || status === 'error' ? '4/3' : undefined, display: 'grid', placeItems: 'center' }}>
         <video ref={videoRef} playsInline muted style={{ position: 'absolute', opacity: 0, width: 1, height: 1 }} />
         <canvas ref={canvasRef} style={{ width: '100%', height: '100%', objectFit: 'contain', display: status === 'idle' || status === 'error' ? 'none' : 'block' }} />

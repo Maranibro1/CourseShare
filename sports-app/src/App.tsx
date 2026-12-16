@@ -3,8 +3,9 @@ import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'reac
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
-import { useApp, selectUnread } from './lib/store';
-import { IHome, IPlay, ITrain, ITrophy, IUser } from './components/Icons';
+import { useApp, selectUnread, roleOf } from './lib/store';
+import { IBolt, ICalendar, ICheck, IGrid, IHome, IPlay, ITrain, ITrophy, IUser, IVideo } from './components/Icons';
+import type { Role } from './lib/types';
 import { Confetti } from './components/Confetti';
 import { Modal } from './components/ui';
 import { Welcome } from './screens/Welcome';
@@ -36,23 +37,35 @@ import { Referee, CourseScreen, Officiate } from './screens/Referee';
 import { CustomGames } from './screens/CustomGames';
 import { Settings } from './screens/Settings';
 import { PlayerMode } from './screens/PlayerMode';
+import { Assess } from './screens/Assess';
+import { RatePlayers, RatePlayer } from './screens/RatePlayer';
+import { CreateGame } from './screens/CreateGame';
 
-const TABS = [
-  { to: '/', label: 'Home', icon: IHome, end: true },
-  { to: '/train', label: 'Train', icon: ITrain },
-  { to: '/play', label: 'Play', icon: IPlay },
-  { to: '/rankings', label: 'Ranks', icon: ITrophy },
-  { to: '/me', label: 'Me', icon: IUser },
-];
+type Tab = { to: string; label: string; icon: typeof IHome; end?: boolean };
 
-const NAV_PATHS = ['/', '/train', '/play', '/rankings', '/me', '/hub'];
+const HOME: Tab = { to: '/', label: 'Home', icon: IHome, end: true };
+const RANKS: Tab = { to: '/rankings', label: 'Ranks', icon: ITrophy };
+const ME_TAB: Tab = { to: '/me', label: 'Me', icon: IUser };
+
+/** One role per account, so each role gets the tabs it needs. */
+export const TABS: Record<Role, Tab[]> = {
+  athlete: [HOME, { to: '/train', label: 'Train', icon: ITrain }, { to: '/play', label: 'Play', icon: IPlay }, RANKS, ME_TAB],
+  coach: [HOME, { to: '/teams', label: 'Teams', icon: IGrid }, { to: '/play', label: 'Play', icon: IPlay }, RANKS, ME_TAB],
+  club: [HOME, { to: '/teams', label: 'Teams', icon: IGrid }, { to: '/play', label: 'Play', icon: IPlay }, RANKS, ME_TAB],
+  league: [HOME, { to: '/leagues', label: 'Leagues', icon: ITrophy }, { to: '/tickets', label: 'Games', icon: ICalendar }, ME_TAB],
+  referee: [HOME, { to: '/referee', label: 'Courses', icon: ICheck }, { to: '/rate', label: 'Rate', icon: IBolt }, RANKS, ME_TAB],
+  fan: [HOME, { to: '/live', label: 'Live', icon: IVideo }, { to: '/tickets', label: 'Tickets', icon: ICalendar }, RANKS, ME_TAB],
+};
+
+const NAV_PATHS = [...new Set(Object.values(TABS).flatMap((list) => list.map((t) => t.to))), '/hub'];
 
 function Nav() {
   const unread = useApp(selectUnread);
+  const role = useApp((s) => roleOf(s.profile));
   const requests = useApp((s) => s.requests.filter((r) => r.direction === 'in' && r.status === 'pending').length);
   return (
     <nav className="nav" aria-label="Main">
-      {TABS.map((t) => (
+      {TABS[role].map((t) => (
         <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => (isActive ? 'active' : '')}>
           <t.icon />
           {t.label}
@@ -74,7 +87,7 @@ function Celebration() {
       <Confetti />
       <Modal open onClose={clear}>
         <div style={{ fontSize: 64 }} className="floaty">
-          {c.kind === 'tier' ? '🏅' : c.kind === 'cert' ? '🟨' : '⬆️'}
+          {c.kind === 'tier' ? '🏅' : c.kind === 'cert' ? '🟨' : c.kind === 'rating' ? '📈' : '⬆️'}
         </div>
         <h1 style={{ marginTop: 6 }}>{c.title}</h1>
         <p className="muted" style={{ margin: '8px 0 18px' }}>
@@ -88,7 +101,7 @@ function Celebration() {
             className="btn grad"
             onClick={() => {
               clear();
-              nav(c.kind === 'cert' ? '/referee' : '/me');
+              nav(c.kind === 'cert' ? c.link ?? '/referee' : '/me');
             }}
           >
             {c.kind === 'cert' ? 'See certificate' : 'See my card'}
@@ -152,22 +165,8 @@ function ScrollTop() {
 export function App() {
   const hydrated = useApp((s) => s.hydrated);
   const hasProfile = useApp((s) => Boolean(s.profile));
-  const tick = useApp((s) => s.tick);
   const loc = useLocation();
   useNative();
-
-  // The sample community answers over time: applications, game requests, messages.
-  useEffect(() => {
-    if (!hydrated) return;
-    tick();
-    const t = setInterval(() => tick(), 4000);
-    const onVisible = () => document.visibilityState === 'visible' && tick();
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      clearInterval(t);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, [hydrated, tick]);
 
   if (!hydrated) {
     return (
@@ -239,6 +238,10 @@ export function App() {
         <Route path="/officiate/:sport" element={<Officiate />} />
         <Route path="/custom-games" element={<CustomGames />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/assess" element={<Assess />} />
+        <Route path="/rate" element={<RatePlayers />} />
+        <Route path="/rate/:id" element={<RatePlayer />} />
+        <Route path="/game-create" element={<CreateGame />} />
         <Route path="/welcome" element={<Navigate to="/" replace />} />
         <Route path="/onboarding" element={<Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />

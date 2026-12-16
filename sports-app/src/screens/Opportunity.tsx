@@ -5,7 +5,7 @@ import { Avatar, Empty, Field, Sheet, Stepper, TopBar, Verified } from '../compo
 import { SPORTS, SPORT_BY_ID, country, type SportId } from '../data/sports';
 import { dateOnly, when } from '../lib/format';
 import { ageFrom } from '../lib/progress';
-import { ME, myRating, useApp } from '../lib/store';
+import { ME, myRating, roleOf, useApp } from '../lib/store';
 import type { OpportunityKind } from '../lib/types';
 import { personById, rating, useView } from '../lib/view';
 import { KIND_INFO, eligibility, statusTag } from './Play';
@@ -26,7 +26,12 @@ export function OpportunityScreen() {
   const coach = o.coachId === ME ? me : personById(v, o.coachId);
   const app = s.applications.find((a) => a.opportunityId === o.id && a.status !== 'declined') ?? s.applications.find((a) => a.opportunityId === o.id);
   const issues = eligibility(o, myRating(s), ageFrom(profile.birthDate), profile.position);
-  const applicants = (s.applicants[o.id] ?? []).map((pid) => personById(v, pid)).filter(Boolean);
+  const applicants = v.applications
+    .filter((a) => a.opportunityId === o.id)
+    .map((a) => ({ a, p: personById(v, a.personId) }))
+    .filter((x): x is { a: typeof x.a; p: NonNullable<typeof x.p> } => Boolean(x.p))
+    .sort((x, y) => rating(y.p) - rating(x.p));
+  const canApply = roleOf(profile) === 'athlete' && profile.sport === o.sport;
 
   return (
     <div className="screen no-nav">
@@ -102,13 +107,29 @@ export function OpportunityScreen() {
         <div className="section">
           <h3 style={{ marginBottom: 10 }}>Applicants ({applicants.length})</h3>
           {applicants.length === 0 ? (
-            <div className="card small muted center">Players will start applying soon. You’ll get a notification for each one.</div>
+            <div className="card small muted center">No applications yet. Athletes with accounts on this phone can apply, and you’ll get a notification for each one.</div>
           ) : (
-            <div className="hscroll">
-              {applicants.map((p) => p && <MiniCard key={p.id} p={p} onClick={() => nav(`/player/${p.id}`)} />)}
+            <div className="stack-sm">
+              {applicants.map(({ a, p }) => (
+                <div key={a.id} className="card row" style={{ gap: 12 }}>
+                  <MiniCard p={p} onClick={() => nav(`/player/${p.id}`)} />
+                  <div className="grow" style={{ minWidth: 0 }}>
+                    <b className="ellipsis" style={{ display: 'block' }}>{p.name}</b>
+                    <div className="tiny muted">Rated {rating(p)} · applied {dateOnly(a.at)}</div>
+                    {a.note && <div className="small" style={{ marginTop: 4 }}>“{a.note}”</div>}
+                    <div style={{ marginTop: 6 }}>{statusTag(a)}</div>
+                    {(a.status === 'sent' || a.status === 'viewed') && (
+                      <div className="row" style={{ gap: 6, marginTop: 8 }}>
+                        <button className="btn danger xs" onClick={() => { s.decideApplication(a.personId, o.id, false); s.showToast('Declined. They got a message.'); }}>Decline</button>
+                        <button className="btn grad xs" onClick={() => { s.decideApplication(a.personId, o.id, true); s.showToast(`${p.name.split(' ')[0]} accepted ✅`); }}>Accept</button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
           )}
-          {applicants.length > 0 && <p className="small muted" style={{ marginTop: 6 }}>Best rating: {Math.max(...applicants.map((p) => (p ? rating(p) : 0)))}. Tap a card to message or send a game request.</p>}
+          <button className="btn ghost sm section" onClick={() => { s.deleteOpportunity(o.id); nav(-1); }}>Close this opportunity</button>
         </div>
       ) : (
         <div className="section">
@@ -129,7 +150,7 @@ export function OpportunityScreen() {
               )}
             </div>
           ) : (
-            <>
+            canApply ? <>
               {issues.length > 0 && (
                 <div className="card flat small" style={{ background: '#fff8e6', borderColor: '#ffe3a3', marginBottom: 12 }}>
                   ⚠️ Heads up: {issues.join(' · ')}. You can still apply, but they may say no.
@@ -138,7 +159,9 @@ export function OpportunityScreen() {
               <button className="btn grad block" onClick={() => setApplying(true)}>
                 🃏 Apply with my card
               </button>
-            </>
+            </> : (
+              <div className="card small muted center">Only {SPORT_BY_ID[o.sport].name} athlete accounts can apply.</div>
+            )
           )}
         </div>
       )}

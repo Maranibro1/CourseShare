@@ -3,7 +3,6 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Field, Segmented, Stepper, TopBar } from '../components/ui';
 import { SPORTS, SPORT_BY_ID, type SportId } from '../data/sports';
 import { useApp } from '../lib/store';
-import { ATTRS } from '../data/sports';
 import { XP } from '../lib/progress';
 
 export function LogGame() {
@@ -44,10 +43,7 @@ export function LogGame() {
       notes: notes.trim(),
     });
     if (request) s.markRequestLogged(request.id);
-    const gains = Object.entries(reward.gains)
-      .map(([k, v]) => `${ATTRS.find((a) => a.key === k)?.short} +${v}`)
-      .join(', ');
-    s.showToast(`Game saved: +${reward.xp} XP${gains ? ` · ${gains}` : ''}`);
+    s.showToast(`Game saved: +${reward.xp} XP`);
     nav('/me', { replace: true });
   }
 
@@ -56,7 +52,7 @@ export function LogGame() {
       <TopBar title="Log a game" sub={request ? `${request.teamName} · from a coach’s request` : format ? `Custom game: ${format.name}` : 'Add your stats to your card'} />
       {!request && !format && (
         <div className="chips">
-          {SPORTS.filter((x) => profile.sports.includes(x.id)).map((x) => (
+          {SPORTS.filter((x) => x.id === profile.sport).map((x) => (
             <button key={x.id} className={`chip${sport === x.id ? ' on' : ''}`} onClick={() => { setSport(x.id); setStats({}); }}>
               {x.emoji} {x.name}
             </button>

@@ -3,6 +3,7 @@ import { country } from '../data/sports';
 import { ago, compact } from '../lib/format';
 import { useMediaUrl } from '../lib/media';
 import { ME, useApp } from '../lib/store';
+import { ROLES } from '../lib/types';
 import type { Person, Post } from '../lib/types';
 import { SportArt } from './Art';
 import { IComment, IHeart, IShare, ITrash } from './Icons';
@@ -21,11 +22,10 @@ export function PostCard({ post, author, compactView }: { post: Post; author?: P
   const liked = useApp((s) => s.liked.includes(post.id));
   const toggleLike = useApp((s) => s.toggleLike);
   const deletePost = useApp((s) => s.deletePost);
-  const extra = useApp((s) => s.comments[post.id]?.length ?? 0);
   const lowData = useApp((s) => s.settings.lowData);
   if (!author) return null;
   const mine = post.authorId === ME;
-  const likes = post.likes + (liked ? 1 : 0);
+  const likes = post.likes;
 
   return (
     <article className="post">
@@ -39,7 +39,7 @@ export function PostCard({ post, author, compactView }: { post: Post; author?: P
             {author.verified && <Verified />}
           </div>
           <div className="tiny muted">
-            {author.roles.includes('coach') ? 'Coach · ' : ''}
+            {author.roles[0] !== 'athlete' ? `${ROLES.find((r) => r.id === author.roles[0])?.name} · ` : ''}
             {country(author.country).flag} {author.city} · {ago(post.at)}
           </div>
         </button>
@@ -58,7 +58,7 @@ export function PostCard({ post, author, compactView }: { post: Post; author?: P
           <IHeart filled={liked} /> {compact(likes)}
         </button>
         <button onClick={() => nav(`/post/${post.id}`)} aria-label="Comments">
-          <IComment /> {post.comments.length + extra}
+          <IComment /> {post.comments.length}
         </button>
         {!compactView && (
           <button style={{ marginLeft: 'auto' }} aria-label="Share" onClick={() => void shareText(`${author.name} on Sports App`, `${author.name}: ${post.text}`)}>

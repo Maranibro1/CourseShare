@@ -49,6 +49,25 @@ export function nextTier(level: number): { name: string; level: number } | null 
   return next ? { name: next.name, level: next.from } : null;
 }
 
+export const CARD_TIERS: { id: Tier; name: string; from: number }[] = [
+  { id: 'bronze', name: 'Bronze', from: 0 },
+  { id: 'silver', name: 'Silver', from: 50 },
+  { id: 'gold', name: 'Gold', from: 65 },
+  { id: 'elite', name: 'Elite', from: 80 },
+];
+
+export function nextCardTier(ovr: number): { name: string; from: number } | null {
+  return CARD_TIERS.find((t) => t.from > ovr) ?? null;
+}
+
+/** Card colour comes from the overall rating, like a video-game card: bronze, silver, gold, elite. */
+export function cardTier(ovr: number): Tier {
+  if (ovr >= 80) return 'elite';
+  if (ovr >= 65) return 'gold';
+  if (ovr >= 50) return 'silver';
+  return 'bronze';
+}
+
 export function clampAttr(v: number): number {
   return Math.max(20, Math.min(99, v));
 }
@@ -80,25 +99,23 @@ export function applyGains(attrs: Attributes, gains: Partial<Record<AttrKey, num
 
 export type Experience = 'beginner' | 'amateur' | 'club' | 'elite';
 
-export const EXPERIENCE: { id: Experience; name: string; hint: string; base: number }[] = [
-  { id: 'beginner', name: 'Beginner', hint: 'Just starting out', base: 44 },
-  { id: 'amateur', name: 'Amateur', hint: 'I play for fun or at school', base: 52 },
-  { id: 'club', name: 'Club player', hint: 'I play for a team in a league', base: 60 },
-  { id: 'elite', name: 'Pro track', hint: 'Academy, college or semi-pro', base: 67 },
+/** Experience only shapes the training plan. It never changes the rating. */
+export const EXPERIENCE: { id: Experience; name: string; hint: string }[] = [
+  { id: 'beginner', name: 'Beginner', hint: 'Just starting out' },
+  { id: 'amateur', name: 'Amateur', hint: 'I play for fun or at school' },
+  { id: 'club', name: 'Club player', hint: 'I play for a team in a league' },
+  { id: 'elite', name: 'Pro track', hint: 'Academy, college or semi-pro' },
 ];
 
-/** Starting attributes from the self-assessment during sign-up. */
-export function startingAttributes(
-  experience: Experience,
-  self: Partial<Record<AttrKey, number>>,
-): Attributes {
-  const base = EXPERIENCE.find((e) => e.id === experience)!.base;
+/** Every account starts here. Only an assessment (AI or a certified referee) moves a rating. */
+export const START_RATING = 40;
+
+/** The most any one assessment can move a single attribute, up or down. */
+export const MAX_STEP = 6;
+
+export function startingAttributes(): Attributes {
   const out = {} as Attributes;
-  for (const a of ATTRS) {
-    // Self-rating is 1..5; 3 is the base for the experience level.
-    const s = self[a.key] ?? 3;
-    out[a.key] = clampAttr(base + (s - 3) * 4);
-  }
+  for (const a of ATTRS) out[a.key] = START_RATING;
   return out;
 }
 

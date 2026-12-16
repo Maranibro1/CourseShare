@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ICheck } from '../components/Icons';
 import { Bar, Empty, Segmented, TopBar } from '../components/ui';
-import { COURSES, PASS_MARK, course } from '../data/referee';
+import { COURSES, EXAM_SIZE, PASS_MARK, course, shuffleOptions } from '../data/referee';
+import { downloadCertificate, shareCertificate } from '../lib/certificate';
 import { SPORT_BY_ID, type SportId } from '../data/sports';
 import { dateOnly } from '../lib/format';
 import { shuffle, rng } from '../lib/rng';
@@ -82,7 +83,13 @@ export function CourseScreen() {
   const [finished, setFinished] = useState<null | { passed: boolean; score: number }>(null);
 
   // Shuffle question order each attempt so retakes aren't memorised by position.
-  const questions = useMemo(() => (c ? shuffle(rng(attempt + 1 + Date.now() % 1000), c.quiz) : []), [c, attempt]);
+  const questions = useMemo(() => {
+    if (!c) return [];
+    const rand = rng(attempt + 1 + (Date.now() % 100000));
+    return shuffle(rand, c.quiz).slice(0, EXAM_SIZE).map((q) => shuffleOptions(q, rand));
+  }, [c, attempt]);
+  const [saving, setSaving] = useState(false);
+  const [saveMsg, setSaveMsg] = useState('');
 
   if (!c) return <div className="screen no-nav"><TopBar title="Course" /><Empty emoji="🤷" title="Course not found" /></div>;
   const sp = SPORT_BY_ID[c.sport];
@@ -170,7 +177,7 @@ export function CourseScreen() {
         <div className="section">
           <div className="row between small bold muted">
             <span>Question {qi + 1} of {questions.length}</span>
-            <span>Pass mark {PASS_MARK * 100}%</span>
+            <span>{c.quiz.length}-question pool · pass {PASS_MARK * 100}%</span>
           </div>
           <div style={{ margin: '8px 0 14px' }}><Bar pct={qi / questions.length} /></div>
           <h3>{q.q}</h3>
@@ -241,7 +248,30 @@ export function CourseScreen() {
           <p className="tiny muted center" style={{ marginTop: 8 }}>
             An in-app certificate for officiating games on Sports App. It is not a national federation licence.
           </p>
-          <button className="btn grad block section" onClick={() => nav(`/officiate/${c.sport}`)}>Officiate online</button>
+          <div className="row gap section">
+            <button
+              className="btn grad"
+              style={{ flex: 1 }}
+              disabled={saving}
+              onClick={async () => {
+                setSaving(true);
+                setSaveMsg('');
+                try {
+                  setSaveMsg(await downloadCertificate(s.profile!.name, cert));
+                } catch {
+                  setSaveMsg('Could not save the certificate. Try again.');
+                }
+                setSaving(false);
+              }}
+            >
+              {saving ? 'Saving…' : '⬇️ Download certificate'}
+            </button>
+            <button className="btn soft" onClick={() => shareCertificate(s.profile!.name, cert).catch(() => setSaveMsg('Could not share the certificate.'))}>
+              Share
+            </button>
+          </div>
+          {saveMsg && <p className="small center bold" style={{ marginTop: 8 }}>{saveMsg}</p>}
+          <button className="btn soft block section" onClick={() => nav(`/officiate/${c.sport}`)}>Officiate online</button>
         </div>
       )}
     </div>
@@ -269,7 +299,7 @@ export function Officiate() {
     );
   }
 
-  const inc = c.incidents[i % c.incidents.length];
+  const inc = shuffleOptions(c.incidents[i % c.incidents.length], rng(i * 7919 + c.sport.length));
   const key = `${c.sport}|${i % c.incidents.length}`;
   const seen = s.refCalls.seen.filter((k) => k.startsWith(c.sport + '|')).length;
 

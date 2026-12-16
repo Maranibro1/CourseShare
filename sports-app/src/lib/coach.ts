@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { DRILLS, drillsFor } from '../data/drills';
-import { ATTRS, SPORT_BY_ID, positionName } from '../data/sports';
+import { ATTRS, SPORTS, SPORT_BY_ID, positionName } from '../data/sports';
 import { GOALS, dayKey } from './plan';
 import { levelFromXp, overall, ageFrom } from './progress';
 import type { Data } from './store';
@@ -35,7 +35,7 @@ function profileSummary(d: Data): string {
     .join('\n');
 }
 
-const SYSTEM = `You are the AI coach inside Sports App, a training app for young and beginner athletes in basketball, soccer, football (American), tennis, volleyball and rugby.
+const SYSTEM = `You are the AI coach inside Sports App, a training app for young and beginner athletes in ${SPORTS.map((s) => s.name.toLowerCase()).join(', ')}.
 Talk like an encouraging, practical coach. Keep answers short: 2 to 6 sentences or a short list, in plain words a teenager understands.
 Give specific drills, sets, reps and cues. When it helps, suggest drills from the app's library by their exact name.
 Safety: you are not a doctor. For pain, injury, dizziness, chest pain or eating problems, tell them to stop and see a medical professional or a trusted adult. Never recommend supplements, weight-cutting or anything risky for under-18s.
@@ -71,7 +71,28 @@ export async function askClaude(d: Data, question: string, onText: (t: string) =
   return text.trim() || 'Sorry, I had nothing to say there. Try asking another way.';
 }
 
+/**
+ * One request that should come back as JSON (assessments, game set-up). Returns the raw text;
+ * callers parse and validate it. Uses the account's own key from Settings.
+ */
+export async function askClaudeText(apiKey: string, system: string, prompt: string): Promise<string> {
+  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+  const stream = client.beta.messages.stream({
+    model: 'claude-opus-5-5',
+    max_tokens: 2048,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    output_config: { effort: 'low' },
+    system,
+    messages: [{ role: 'user', content: prompt }],
+  });
+  const final = await stream.finalMessage();
+  if (final.stop_reason === 'refusal') throw new Error('refused');
+  return final.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
+}
+
 export function claudeErrorText(e: unknown): string {
+  if (e instanceof Error && e.message === 'refused') return 'Claude declined that request. Try rewording it.';
   if (e instanceof Anthropic.AuthenticationError) return 'Your Claude API key was not accepted. Check it in Settings.';
   if (e instanceof Anthropic.RateLimitError) return 'Claude is busy right now. Try again in a minute.';
   if (e instanceof Anthropic.APIConnectionError) return 'No connection to Claude. I answered with the built-in coach instead.';

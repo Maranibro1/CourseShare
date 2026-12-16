@@ -16,6 +16,11 @@ const TEMPLATES: Draft[] = [
   { name: 'Tiebreak Shootout', sport: 'tennis', playersPerSide: 1, minutes: 30, scoring: 'First to 10 points, win by 2. Best of 3.', rules: ['Serve alternates every 2 points', 'No-ad scoring', 'Change ends every 6 points'] },
   { name: 'Beach Doubles', sport: 'volleyball', playersPerSide: 2, minutes: 40, scoring: 'Sets to 21, deciding set to 15. Win by 2.', rules: ['No open-hand tips', 'Switch sides every 7 points', 'Block counts as a touch'] },
   { name: 'Touch Rugby', sport: 'rugby', playersPerSide: 6, minutes: 30, scoring: 'Try = 1 point.', rules: ['Six touches then hand over', 'A touch is two hands, below the shoulders', 'No kicking'] },
+  { name: 'Softball 7-Innings', sport: 'baseball', playersPerSide: 9, minutes: 90, scoring: 'Runs. Most runs after 7 innings wins; extra innings if tied.', rules: ['Underhand pitching', 'Mercy rule: 10-run lead after 5 innings ends the game', 'No leading off before the pitch'] },
+  { name: 'Tape-Ball T10', sport: 'cricket', playersPerSide: 8, minutes: 60, scoring: 'Runs. 10 overs a side; most runs wins.', rules: ['Max 2 overs per bowler', 'Wides and no balls add 1 run and are bowled again', 'Free hit after a front-foot no ball'] },
+  { name: '3-on-3 Pond Hockey', sport: 'icehockey', playersPerSide: 3, minutes: 30, scoring: 'Goals. Two 15-minute halves.', rules: ['No goalies; small nets', 'No raising the puck above the knee', 'No body checking'] },
+  { name: 'Beach Handball', sport: 'handball', playersPerSide: 4, minutes: 20, scoring: 'Goals 1 point; spin shots and in-flight goals 2 points. Two 10-minute sets.', rules: ['Golden goal if a set is tied', 'Played barefoot on sand', 'Goalkeeper goals count 2'] },
+  { name: 'Round-the-Table', sport: 'tabletennis', playersPerSide: 4, minutes: 20, scoring: 'Miss a shot and you’re out; last player standing wins the round.', rules: ['Hit once, then run to the other end', 'Legal serve still required', 'Edge balls count'] },
 ];
 
 const empty = (sport: SportId): Draft => ({ name: '', sport, playersPerSide: SPORT_BY_ID[sport].lineupSize, minutes: 30, scoring: '', rules: [] });

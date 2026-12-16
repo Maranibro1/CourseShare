@@ -1,7 +1,7 @@
 import { SPORT_BY_ID, type Sport, type SportId } from '../data/sports';
 import type { ProductKind } from '../lib/types';
 
-/** Artwork for sample posts: a bright sport scene, drawn so it needs no download. */
+/** Sport artwork (scenes and field backgrounds) drawn in SVG, so it needs no download. */
 export function SportArt({ sport, variant }: { sport: SportId; variant: number }) {
   const s = SPORT_BY_ID[sport];
   const bgs = [
@@ -103,6 +103,19 @@ export function FieldBackground({ sport }: { sport: Sport }) {
   const lines = { stroke: '#fff', strokeWidth: 0.6, fill: 'none', opacity: 0.75 };
   switch (sport.field) {
     case 'court':
+      if (sport.id === 'handball') {
+        return (
+          <svg className="bg" viewBox="0 0 72 100" preserveAspectRatio="none">
+            <rect width="72" height="100" fill="#2F6FD6" />
+            <rect x="3" y="3" width="66" height="94" fill="#3A80E8" />
+            <rect x="3" y="3" width="66" height="94" {...lines} />
+            <path d="M3 50h66" {...lines} />
+            <path d="M14 3a22 18 0 0 0 44 0" fill="#FFB347" opacity="0.55" />
+            <path d="M14 97a22 18 0 0 1 44 0" fill="#FFB347" opacity="0.55" />
+            <path d="M8 3a28 26 0 0 0 56 0M8 97a28 26 0 0 1 56 0" {...lines} strokeDasharray="2 2" />
+          </svg>
+        );
+      }
       return (
         <svg className="bg" viewBox="0 0 72 100" preserveAspectRatio="none">
           <rect width="72" height="100" fill="#E89B52" />
@@ -147,6 +160,58 @@ export function FieldBackground({ sport }: { sport: Sport }) {
             <path key={i} d={`M3 ${10 + (i + 1) * 8}h66`} {...lines} />
           ))}
           <rect x="3" y="3" width="66" height="94" {...lines} />
+        </svg>
+      );
+    case 'diamond':
+      return (
+        <svg className="bg" viewBox="0 0 72 100" preserveAspectRatio="none">
+          <rect width="72" height="100" fill="#2E9B4A" />
+          {Array.from({ length: 10 }).map((_, i) => (
+            <rect key={i} y={i * 10} width="72" height="10" fill={i % 2 ? '#2A9145' : '#34A853'} />
+          ))}
+          <path d="M36 88 L10 62 A40 40 0 0 1 62 62 Z" fill="#C9894F" opacity="0.9" />
+          <path d="M36 82 L24 70 L36 58 L48 70 Z" fill="#3BAF5A" />
+          <path d="M36 88 L2 54M36 88 L70 54" {...lines} />
+          <circle cx="36" cy="70" r="2.2" fill="#C9894F" stroke="#fff" strokeWidth="0.4" />
+          {[[36, 82], [48, 70], [36, 58], [24, 70]].map(([x, y]) => (
+            <rect key={`${x}-${y}`} x={x - 1.2} y={y - 1.2} width="2.4" height="2.4" fill="#fff" />
+          ))}
+        </svg>
+      );
+    case 'oval':
+      return (
+        <svg className="bg" viewBox="0 0 72 100" preserveAspectRatio="none">
+          <rect width="72" height="100" fill="#2A8F45" />
+          <ellipse cx="36" cy="50" rx="34" ry="48" fill="#35A853" />
+          <ellipse cx="36" cy="50" rx="34" ry="48" {...lines} />
+          <ellipse cx="36" cy="50" rx="18" ry="26" {...lines} strokeDasharray="2 2" />
+          <rect x="33" y="38" width="6" height="24" fill="#D9C38A" />
+          <path d="M33 41h6M33 59h6" stroke="#fff" strokeWidth="0.5" />
+        </svg>
+      );
+    case 'rink':
+      return (
+        <svg className="bg" viewBox="0 0 72 100" preserveAspectRatio="none">
+          <rect width="72" height="100" fill="#BFD9EA" />
+          <rect x="3" y="3" width="66" height="94" rx="16" fill="#EEF6FB" stroke="#9BB8CC" strokeWidth="0.8" />
+          <path d="M3 50h66" stroke="#E0413B" strokeWidth="1.2" />
+          <path d="M3 34h66M3 66h66" stroke="#2F6FD6" strokeWidth="1.2" />
+          <path d="M8 12h56M8 88h56" stroke="#E0413B" strokeWidth="0.5" />
+          <circle cx="36" cy="50" r="7" fill="none" stroke="#2F6FD6" strokeWidth="0.6" />
+          {[[20, 22], [52, 22], [20, 78], [52, 78]].map(([x, y]) => (
+            <circle key={`${x}-${y}`} cx={x} cy={y} r="5" fill="none" stroke="#E0413B" strokeWidth="0.5" />
+          ))}
+        </svg>
+      );
+    case 'table':
+      return (
+        <svg className="bg" viewBox="0 0 72 100" preserveAspectRatio="none">
+          <rect width="72" height="100" fill="#1E2A44" />
+          <rect x="10" y="8" width="52" height="84" fill="#1F6FB2" />
+          <rect x="10" y="8" width="52" height="84" fill="none" stroke="#fff" strokeWidth="1.2" />
+          <path d="M36 8v84" stroke="#fff" strokeWidth="0.4" />
+          <path d="M6 50h60" stroke="#0E1424" strokeWidth="2" />
+          <path d="M6 50h60" stroke="#fff" strokeWidth="0.4" />
         </svg>
       );
     default:

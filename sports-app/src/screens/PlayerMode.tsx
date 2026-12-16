@@ -7,7 +7,7 @@ import { drill } from '../data/drills';
 import { ATTRS, SPORT_BY_ID, positionName } from '../data/sports';
 import { countdown } from '../lib/format';
 import { dayKey } from '../lib/plan';
-import { XP, levelProgress, nextTier, tierForLevel, tierName } from '../lib/progress';
+import { XP, levelProgress, nextCardTier, cardTier, overall as ovrOf, tierName } from '../lib/progress';
 import { rankOf } from '../lib/rank';
 import { ME, useApp } from '../lib/store';
 import { useView } from '../lib/view';
@@ -28,8 +28,8 @@ export function PlayerMode() {
   const me = v.me!;
   const sp = SPORT_BY_ID[profile.sport];
   const lp = levelProgress(s.xp);
-  const tier = tierForLevel(lp.level);
-  const nt = nextTier(lp.level);
+  const tier = cardTier(ovrOf(s.attrs, profile.sport));
+  const nt = nextCardTier(ovrOf(s.attrs, profile.sport));
   const rank = rankOf(v.people, ME, { sport: profile.sport });
   const localRank = rankOf(v.people, ME, { sport: profile.sport, country: profile.country });
   const today = s.plan?.days.find((d) => d.date === dayKey(new Date()));
@@ -89,7 +89,7 @@ export function PlayerMode() {
           <span className="small" style={{ opacity: 0.75 }}>{lp.into}/{lp.needed} XP</span>
         </div>
         <div className="bar light" style={{ marginTop: 8 }}><i style={{ width: `${Math.round(lp.pct * 100)}%` }} /></div>
-        {nt && <div className="tiny" style={{ marginTop: 6, opacity: 0.75 }}>{nt.name} card at level {nt.level}</div>}
+        {nt && <div className="tiny" style={{ marginTop: 6, opacity: 0.75 }}>{nt.name} card at {nt.from} rating</div>}
         <div className="grid3" style={{ marginTop: 12 }}>
           {[
             { v: rank ? `#${rank}` : '–', l: 'World' },

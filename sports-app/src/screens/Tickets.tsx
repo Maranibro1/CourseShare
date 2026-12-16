@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import QRCode from 'qrcode';
 import { Empty, Field, Segmented, Sheet, Stepper, Toggle, TopBar } from '../components/ui';
 import { SPORTS, SPORT_BY_ID, country, type SportId } from '../data/sports';
+import { allowsDraws } from '../data/time';
 import { dateOnly, money, when } from '../lib/format';
 import { TICKET_FEE, useApp } from '../lib/store';
 import type { Game, Ticket } from '../lib/types';
@@ -193,7 +194,7 @@ export function GameScreen() {
   const fee = Math.round(subtotal * TICKET_FEE * 100) / 100;
   const total = subtotal + fee;
   const canBuy = st !== 'final' && g.at > now - 30 * 60_000;
-  const noDraws = g.sport === 'basketball' || g.sport === 'tennis' || g.sport === 'volleyball';
+  const noDraws = !allowsDraws(g.sport);
 
   function buy() {
     setPaying(true);

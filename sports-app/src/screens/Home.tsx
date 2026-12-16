@@ -7,9 +7,10 @@ import { drill } from '../data/drills';
 import { SPORT_BY_ID } from '../data/sports';
 import { when } from '../lib/format';
 import { dayKey, planMinutes } from '../lib/plan';
-import { levelProgress, nextTier, overall, tierForLevel, tierName } from '../lib/progress';
+import { levelProgress, nextCardTier, cardTier, overall as ovrOf, overall, tierName } from '../lib/progress';
 import { rankOf } from '../lib/rank';
-import { ME, selectUnread, unreadChats, useApp } from '../lib/store';
+import { ME, roleOf, selectUnread, unreadChats, useApp } from '../lib/store';
+import { ROLES } from '../lib/types';
 import { personById, useView } from '../lib/view';
 
 export const EXPLORE = [
@@ -20,8 +21,36 @@ export const EXPLORE = [
   { to: '/leagues', emoji: '🏆', label: 'Leagues' },
   { to: '/teams', emoji: '👥', label: 'Teams' },
   { to: '/referee', emoji: '🟨', label: 'Referee' },
-  { to: '/sponsors', emoji: '🤝', label: 'Sponsors' },
+  { to: '/game-create', emoji: '✨', label: 'New game' },
 ];
+
+const QUICK: Record<string, { to: string; emoji: string; label: string }[]> = {
+  coach: [
+    { to: '/game-create', emoji: '✨', label: 'Create a game' },
+    { to: '/scout', emoji: '🔎', label: 'Scout players' },
+    { to: '/opportunity-new', emoji: '📣', label: 'Post a tryout' },
+  ],
+  club: [
+    { to: '/team-new', emoji: '👥', label: 'New team' },
+    { to: '/opportunity-new', emoji: '📣', label: 'Recruit' },
+    { to: '/my-store', emoji: '🏪', label: 'Club store' },
+  ],
+  league: [
+    { to: '/league-new', emoji: '🏆', label: 'New league' },
+    { to: '/game-create', emoji: '✨', label: 'Create a game' },
+    { to: '/tickets', emoji: '🎟️', label: 'Ticket sales' },
+  ],
+  referee: [
+    { to: '/referee', emoji: '📚', label: 'Courses' },
+    { to: '/rate', emoji: '📋', label: 'Rate players' },
+    { to: '/officiate/', emoji: '🟨', label: 'Practice calls' },
+  ],
+  fan: [
+    { to: '/live', emoji: '📺', label: 'Live' },
+    { to: '/tickets', emoji: '🎟️', label: 'Tickets' },
+    { to: '/store', emoji: '🛍️', label: 'Merch' },
+  ],
+};
 
 export function Home() {
   const nav = useNavigate();
@@ -32,8 +61,8 @@ export function Home() {
   const me = v.me!;
   const sport = SPORT_BY_ID[profile.sport];
   const lp = levelProgress(s.xp);
-  const tier = tierForLevel(lp.level);
-  const nt = nextTier(lp.level);
+  const tier = cardTier(ovrOf(s.attrs, profile.sport));
+  const nt = nextCardTier(ovrOf(s.attrs, profile.sport));
   const rating = overall(s.attrs, profile.sport);
   const rank = rankOf(v.people, ME, { sport: profile.sport });
   const today = s.plan?.days.find((d) => d.date === dayKey(new Date()));
@@ -70,6 +99,7 @@ export function Home() {
         </button>
       </div>
 
+      {roleOf(profile) === 'athlete' ? (
       <button className="hero" style={{ width: '100%', textAlign: 'left', display: 'block' }} onClick={() => nav('/me')}>
         <div className="row between">
           <div>
@@ -84,7 +114,7 @@ export function Home() {
           <div style={{ textAlign: 'right' }}>
             <div className="display" style={{ fontSize: 26 }}>{rank ? `#${rank}` : '—'}</div>
             <div className="tiny bold" style={{ opacity: 0.85 }}>
-              {rank ? `in ${sport.name}` : 'Add Athlete role to rank'}
+              {rank ? `in ${sport.name}` : 'Not ranked yet'}
             </div>
           </div>
         </div>
@@ -99,9 +129,40 @@ export function Home() {
           <span>
             <IFlame width={14} height={14} style={{ verticalAlign: -2, color: 'var(--lime)' }} /> {s.streak.count}-day streak
           </span>
-          <span>{nt ? `${nt.name} card at level ${nt.level}` : 'Top tier reached 👑'}</span>
+          <span>{nt ? `${nt.name} card at ${nt.from} rating` : 'Top tier reached 👑'}</span>
         </div>
       </button>
+      ) : (
+        <div className="hero">
+          <div className="tiny bold" style={{ opacity: 0.85, letterSpacing: 1 }}>
+            {ROLES.find((r) => r.id === roleOf(profile))?.emoji} {ROLES.find((r) => r.id === roleOf(profile))?.name.toUpperCase()} · {sport.emoji} {sport.name.toUpperCase()}
+          </div>
+          <div className="row between small bold" style={{ marginTop: 10, marginBottom: 6 }}>
+            <span>Level {lp.level}</span>
+            <span>{lp.into}/{lp.needed} XP</span>
+          </div>
+          <Bar pct={lp.pct} light />
+          <div className="grid3" style={{ marginTop: 12 }}>
+            {(QUICK[roleOf(profile)] ?? []).map((q) => (
+              <Link key={q.label} to={q.to === '/officiate/' ? `/officiate/${profile.sport}` : q.to} className="center" style={{ background: 'rgba(255,255,255,.16)', borderRadius: 16, padding: '10px 4px', color: 'inherit' }}>
+                <div style={{ fontSize: 24 }}>{q.emoji}</div>
+                <div className="tiny bold">{q.label}</div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {roleOf(profile) === 'athlete' && s.assessments.length === 0 && (
+        <button className="card tap row section" style={{ width: '100%', textAlign: 'left', background: '#14102E', color: '#fff' }} onClick={() => nav('/assess')}>
+          <div style={{ fontSize: 30 }}>📈</div>
+          <div className="grow">
+            <b>Get your first rating</b>
+            <div className="small" style={{ opacity: 0.8 }}>Everyone starts at 40. A quick AI assessment sets your real level.</div>
+          </div>
+          <IChevron className="chev" />
+        </button>
+      )}
 
       {me.roles.includes('athlete') && today && (
         <div className="section">
@@ -185,7 +246,7 @@ export function Home() {
           </div>
         </div>
         {posts.length === 0 ? (
-          <div className="card center muted small">Follow players from Rankings or Scout to see their posts here.</div>
+          <div className="card center muted small">No posts yet. Posts from accounts on this phone show up here. Tap + to write the first one.</div>
         ) : (
           posts.map((p) => <PostCard key={p.id} post={p} author={personById(v, p.authorId)} />)
         )}

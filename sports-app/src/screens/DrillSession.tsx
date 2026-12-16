@@ -114,17 +114,10 @@ export function DrillSession() {
           <div className="display" style={{ fontSize: 48 }}>
             +{reward.xp} XP
           </div>
-          <div className="chip-wrap" style={{ justifyContent: 'center', marginTop: 10 }}>
-            {Object.entries(reward.gains).map(([k, v]) => (
-              <span key={k} className="tag" style={{ background: 'rgba(255,255,255,.22)', color: '#fff' }}>
-                {ATTRS.find((a) => a.key === k)?.short} +{(v as number).toFixed(2)}
-              </span>
-            ))}
-          </div>
-          {Object.keys(reward.gains).length === 0 && <p className="small" style={{ marginTop: 8 }}>Those attributes are maxed out. Legend!</p>}
+          {reward.levelUp && <p className="small bold" style={{ marginTop: 8 }}>Level {reward.levelUp.to}!</p>}
         </div>
         <p className="small muted" style={{ marginTop: 14 }}>
-          Your card stats went up. Keep stacking sessions to reach the next tier.
+          Training earns XP and levels. To raise your rating, take an assessment or get rated by a referee.
         </p>
         <div className="btn-row" style={{ marginTop: 22 }}>
           <button className="btn light" onClick={() => nav('/me')}>
@@ -162,12 +155,12 @@ export function DrillSession() {
             <div className="small muted bold">EQUIPMENT</div>
             <div>{d.equipment}</div>
             <div className="small muted bold" style={{ marginTop: 12 }}>
-              BOOSTS
+              WORKS ON
             </div>
             <div className="chip-wrap" style={{ marginTop: 6 }}>
-              {Object.entries(d.gains).map(([k, v]) => (
+              {Object.keys(d.gains).map((k) => (
                 <span key={k} className="tag green">
-                  {ATTRS.find((a) => a.key === k)?.name} +{v}
+                  {ATTRS.find((a) => a.key === k)?.name}
                 </span>
               ))}
             </div>

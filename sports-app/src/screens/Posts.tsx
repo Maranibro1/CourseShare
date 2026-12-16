@@ -85,7 +85,7 @@ export function PostScreen() {
   const [text, setText] = useState('');
   const post = v.posts.find((p) => p.id === id);
   if (!post) return <div className="screen no-nav"><TopBar title="Post" /><Empty emoji="🗑️" title="This post was removed" /></div>;
-  const comments = [...post.comments, ...(s.comments[post.id] ?? [])];
+  const comments = post.comments;
 
   return (
     <div className="screen no-nav">

@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { ATTRS, SPORT_BY_ID, country, positionName } from '../data/sports';
-import { levelFromXp, overall, tierForLevel, tierName } from '../lib/progress';
+import { cardTier, levelFromXp, overall, tierName } from '../lib/progress';
 import { TIER_COLORS } from '../lib/share';
 import type { Person } from '../lib/types';
 import { Avatar, Silhouette } from './ui';
@@ -8,10 +8,10 @@ import { Avatar, Silhouette } from './ui';
 export function PlayerCard({ p, rank, flippable = true, small }: { p: Person; rank?: number; flippable?: boolean; small?: boolean }) {
   const [flipped, setFlipped] = useState(false);
   const level = levelFromXp(p.xp);
-  const tier = tierForLevel(level);
-  const [c1, c2, ink] = TIER_COLORS[tier];
   const s = SPORT_BY_ID[p.sport];
   const ovr = overall(p.attrs, p.sport);
+  const tier = cardTier(ovr);
+  const [c1, c2, ink] = TIER_COLORS[tier];
   const faceStyle: CSSProperties = { background: `linear-gradient(145deg, ${c1}, ${c2})`, color: ink };
 
   return (
@@ -24,14 +24,16 @@ export function PlayerCard({ p, rank, flippable = true, small }: { p: Person; ra
       >
         <div className="pcard-face front" style={faceStyle}>
           <div className="pcard-shine" />
+          <div className="pcard-pattern" />
           <div className="pcard-top">
             <div className="pcard-ovr">
               <span className="num">{ovr}</span>
               <span className="pos">{p.position}</span>
-              <div style={{ fontSize: 22, marginTop: 6 }}>{s.emoji}</div>
-              <div style={{ fontSize: 20, marginTop: 2 }}>{country(p.country).flag}</div>
+              <div className="pcard-divider" />
+              <div style={{ fontSize: 20 }}>{s.emoji}</div>
+              <div style={{ fontSize: 18, marginTop: 2 }}>{country(p.country).flag}</div>
             </div>
-            <div className="pcard-photo">{p.photo ? <img src={p.photo} alt={p.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <Silhouette spec={p.avatar} label={p.name} />}</div>
+            <div className="pcard-photo">{p.photo ? <img src={p.photo} alt={p.name} /> : <Silhouette spec={p.avatar} label={p.name} />}</div>
           </div>
           <div className="pcard-name">{p.name}</div>
           <div className="pcard-sub">
@@ -40,15 +42,16 @@ export function PlayerCard({ p, rank, flippable = true, small }: { p: Person; ra
           <div className="pcard-attrs">
             {ATTRS.map((a) => (
               <div key={a.key}>
-                <b>{Math.floor(p.attrs[a.key])}</b>
+                <b>{Math.round(p.attrs[a.key])}</b>
                 <span>{a.short}</span>
               </div>
             ))}
           </div>
           <div className="pcard-foot">
-            {tierName(tier)} · Lv {level}
-            {rank ? ` · #${rank}` : ''}
-            {p.verified ? ' · ✓' : ''}
+            <span className="pcard-chip">{tierName(tier)}</span>
+            <span>Lv {level}</span>
+            {rank ? <span>#{rank}</span> : null}
+            {p.verified ? <span title="Rated by a referee">✓ Ref</span> : null}
           </div>
         </div>
         <div className="pcard-face back" style={faceStyle}>
@@ -73,7 +76,7 @@ export function PlayerCard({ p, rank, flippable = true, small }: { p: Person; ra
               <span>{p.games} games</span>
             </div>
             <div className="tiny bold" style={{ opacity: 0.75, letterSpacing: 1, marginTop: 12 }}>
-              SEASON STATS
+              GAME STATS · {p.games} {p.games === 1 ? 'GAME' : 'GAMES'}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginTop: 6 }}>
               {s.stats.map((st) => (
@@ -110,14 +113,13 @@ export function PlayerCard({ p, rank, flippable = true, small }: { p: Person; ra
 
 /** A small card for lists and carousels. */
 export function MiniCard({ p, onClick }: { p: Person; onClick?: () => void }) {
-  const level = levelFromXp(p.xp);
-  const tier = tierForLevel(level);
-  const [c1, c2, ink] = TIER_COLORS[tier];
+  const ovr = overall(p.attrs, p.sport);
+  const [c1, c2, ink] = TIER_COLORS[cardTier(ovr)];
   return (
     <button className="mini-card" onClick={onClick} style={{ background: `linear-gradient(145deg, ${c1}, ${c2})`, color: ink, textAlign: 'left', width: 120 }}>
       <div className="row between">
         <span className="display" style={{ fontSize: 24 }}>
-          {overall(p.attrs, p.sport)}
+          {ovr}
         </span>
         <span className="tiny bold">{p.position}</span>
       </div>

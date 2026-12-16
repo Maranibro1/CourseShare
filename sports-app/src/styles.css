@@ -1891,3 +1891,63 @@ video.post-media {
 .card.tap.row {
   display: flex;
 }
+
+/* In-app camera for profile photos */
+.camera-modal { position: fixed; inset: 0; z-index: 80; background: #0d0a22; display: flex; flex-direction: column; }
+.camera-frame { position: relative; width: min(92vw, 460px); aspect-ratio: 1; margin: 8px auto 14px; border-radius: 28px; overflow: hidden; background: #000; }
+.camera-frame video, .camera-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.camera-guide { position: absolute; inset: 12%; border-radius: 50%; border: 3px dashed rgba(255,255,255,.55); pointer-events: none; }
+.shutter { width: 76px; height: 76px; border-radius: 50%; background: #fff; color: #14102e; display: grid; place-items: center; box-shadow: 0 0 0 6px rgba(255,255,255,.25); }
+.shutter:disabled { opacity: .4; }
+.icon-btn.dark { background: rgba(255,255,255,.12); color: #fff; }
+.account-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border-radius: 18px; background: rgba(255,255,255,.1); color: inherit; }
+.account-row:active { transform: scale(.98); }
+.stat.tinted { box-shadow: none; background: #f5f3ff; }
+button.link { color: var(--violet); font-weight: 800; background: none; padding: 0; }
+
+/* ---------- Game-style player card ---------- */
+.pcard { filter: drop-shadow(0 22px 26px rgba(20, 16, 46, 0.45)); }
+.pcard-face {
+  border-radius: 0;
+  box-shadow: none;
+  clip-path: polygon(0 7%, 14% 0, 86% 0, 100% 7%, 100% 90%, 50% 100%, 0 90%);
+  padding: 18px 16px 30px;
+}
+.pcard-face::before {
+  inset: 0;
+  border: none;
+  border-radius: 0;
+  background: linear-gradient(180deg, rgba(255,255,255,.35), transparent 30%, transparent 70%, rgba(0,0,0,.18));
+}
+.pcard-pattern {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(135deg, rgba(255,255,255,.07) 0 10px, transparent 10px 22px);
+  pointer-events: none;
+}
+.pcard-ovr { text-align: center; min-width: 54px; padding-top: 10px; }
+.pcard-ovr .num { font-size: 50px; }
+.pcard-divider { height: 2px; margin: 6px 6px; background: currentColor; opacity: .35; border-radius: 2px; }
+.pcard-photo {
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+  aspect-ratio: 1;
+  margin: 8px 0 0;
+  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent);
+  mask-image: linear-gradient(to bottom, #000 72%, transparent);
+}
+.pcard-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pcard-name {
+  margin: 2px -16px 0;
+  padding: 4px 10px;
+  background: rgba(0, 0, 0, 0.16);
+  border-top: 1px solid rgba(255,255,255,.35);
+  border-bottom: 1px solid rgba(255,255,255,.35);
+}
+.pcard-sub { margin-top: 4px; }
+.pcard-attrs { border-top: none; padding: 8px 18px 2px; gap: 2px 20px; }
+.pcard-attrs div { justify-content: center; }
+.pcard-foot { display: flex; justify-content: center; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pcard-chip { padding: 2px 8px; border-radius: 999px; background: rgba(0,0,0,.18); }
+.pcard-face.back { padding-top: 26px; }

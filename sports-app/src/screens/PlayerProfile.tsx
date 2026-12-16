@@ -3,7 +3,7 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { PostCard } from '../components/Feed';
 import { IMore } from '../components/Icons';
 import { PlayerCard } from '../components/PlayerCard';
-import { Field, Sheet, TopBar } from '../components/ui';
+import { Avatar, Field, Sheet, TopBar } from '../components/ui';
 import { SPORT_BY_ID, country, positionName } from '../data/sports';
 import { compact } from '../lib/format';
 import { rankOf } from '../lib/rank';
@@ -69,12 +69,25 @@ export function PlayerProfile() {
           </button>
         }
       />
-      <div style={{ width: '74%', margin: '0 auto' }}>
-        <PlayerCard p={p} rank={rank} />
-      </div>
+      {isAthlete ? (
+        <div style={{ width: '76%', maxWidth: 300, margin: '0 auto' }}>
+          <PlayerCard p={p} rank={rank} />
+        </div>
+      ) : (
+        <div className="card row" style={{ gap: 14 }}>
+          <Avatar photo={p.photo} spec={p.avatar} size={72} />
+          <div className="grow">
+            <h2>{p.name}</h2>
+            <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+              <span className="tag">{ROLES.find((r) => r.id === p.roles[0])?.emoji} {ROLES.find((r) => r.id === p.roles[0])?.name}</span>
+              <span className="tag">{SPORT_BY_ID[p.sport].emoji} {SPORT_BY_ID[p.sport].name}</span>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="grid3" style={{ marginTop: 16 }}>
         <div className="stat center">
-          <div className="v">{compact(p.followers + (following ? 1 : 0))}</div>
+          <div className="v">{compact(p.followers)}</div>
           <div className="l">followers</div>
         </div>
         <div className="stat center">
@@ -93,11 +106,16 @@ export function PlayerProfile() {
         </button>
         <button
           className="btn light sm"
-          onClick={() => (allowed ? nav(`/chat/${p.id}`) : s.showToast('Under-18 accounts can only message verified coaches and clubs'))}
+          onClick={() => (allowed ? nav(`/chat/${p.id}`) : s.showToast('Under-18 accounts can only message coaches, clubs and leagues'))}
         >
           Message
         </button>
       </div>
+      {isAthlete && s.profile!.roles[0] === 'referee' && s.profile!.sport === p.sport && (
+        <button className="btn grad block" style={{ marginTop: 10 }} onClick={() => nav(`/rate/${p.id}`)}>
+          🟨 Rate this player
+        </button>
+      )}
       {isCoach && isAthlete && (
         <div className="btn-row" style={{ marginTop: 10 }}>
           <button className="btn soft sm" onClick={() => s.toggleShortlist(p.id)}>
@@ -177,15 +195,6 @@ export function PlayerProfile() {
 
       <Sheet open={menu} onClose={() => setMenu(false)}>
         <div className="stack-sm">
-          <button
-            className="btn light block"
-            onClick={() => {
-              setMenu(false);
-              s.showToast('Thanks. Our team will review this profile.');
-            }}
-          >
-            🚩 Report profile
-          </button>
           <button
             className="btn danger block"
             onClick={() => {

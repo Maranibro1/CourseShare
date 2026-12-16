@@ -1,4 +1,15 @@
-export type SportId = 'basketball' | 'soccer' | 'football' | 'tennis' | 'volleyball' | 'rugby';
+export type SportId =
+  | 'basketball'
+  | 'soccer'
+  | 'football'
+  | 'tennis'
+  | 'volleyball'
+  | 'rugby'
+  | 'baseball'
+  | 'cricket'
+  | 'icehockey'
+  | 'handball'
+  | 'tabletennis';
 
 export type AttrKey = 'spd' | 'pow' | 'skl' | 'sta' | 'iq' | 'agi';
 
@@ -34,7 +45,7 @@ export interface Sport {
   lineupSize: number;
   /** Where each starter stands on the field, from the team's own end (y=1) to the far end (y=0). */
   formation: { x: number; y: number; pos: string }[];
-  field: 'court' | 'pitch' | 'gridiron' | 'tennis' | 'volley';
+  field: 'court' | 'pitch' | 'gridiron' | 'tennis' | 'volley' | 'diamond' | 'oval' | 'rink' | 'table';
   /** Search words for training videos. */
   videoWord: string;
 }
@@ -255,6 +266,177 @@ export const SPORTS: Sport[] = [
     ],
     field: 'pitch',
     videoWord: 'rugby',
+  },
+  {
+    id: 'baseball',
+    name: 'Baseball',
+    emoji: '⚾',
+    color: '#E63946',
+    ink: '#FFFFFF',
+    positions: [
+      { id: 'P', name: 'Pitcher' },
+      { id: 'C', name: 'Catcher' },
+      { id: '1B', name: 'First base' },
+      { id: '2B', name: 'Second base' },
+      { id: '3B', name: 'Third base' },
+      { id: 'SS', name: 'Shortstop' },
+      { id: 'LF', name: 'Left field' },
+      { id: 'CF', name: 'Centre field' },
+      { id: 'RF', name: 'Right field' },
+    ],
+    stats: [
+      { key: 'hits', short: 'H', name: 'Hits' },
+      { key: 'hr', short: 'HR', name: 'Home runs' },
+      { key: 'rbi', short: 'RBI', name: 'Runs batted in' },
+      { key: 'sb', short: 'SB', name: 'Stolen bases' },
+      { key: 'so', short: 'K', name: 'Strikeouts (pitching)' },
+    ],
+    weights: { spd: 0.14, pow: 0.2, skl: 0.26, sta: 0.08, iq: 0.18, agi: 0.14 },
+    lineupSize: 9,
+    formation: [
+      { x: 0.5, y: 0.62, pos: 'P' },
+      { x: 0.5, y: 0.9, pos: 'C' },
+      { x: 0.74, y: 0.6, pos: '1B' },
+      { x: 0.62, y: 0.46, pos: '2B' },
+      { x: 0.26, y: 0.6, pos: '3B' },
+      { x: 0.38, y: 0.46, pos: 'SS' },
+      { x: 0.16, y: 0.24, pos: 'LF' },
+      { x: 0.5, y: 0.14, pos: 'CF' },
+      { x: 0.84, y: 0.24, pos: 'RF' },
+    ],
+    field: 'diamond',
+    videoWord: 'baseball',
+  },
+  {
+    id: 'cricket',
+    name: 'Cricket',
+    emoji: '🏏',
+    color: '#0FA3B1',
+    ink: '#FFFFFF',
+    positions: [
+      { id: 'BAT', name: 'Batter' },
+      { id: 'BOWL', name: 'Bowler' },
+      { id: 'AR', name: 'All-rounder' },
+      { id: 'WK', name: 'Wicketkeeper' },
+    ],
+    stats: [
+      { key: 'runs', short: 'R', name: 'Runs' },
+      { key: 'fours', short: '4s', name: 'Fours' },
+      { key: 'sixes', short: '6s', name: 'Sixes' },
+      { key: 'wickets', short: 'W', name: 'Wickets' },
+      { key: 'catches', short: 'CT', name: 'Catches' },
+    ],
+    weights: { spd: 0.12, pow: 0.16, skl: 0.3, sta: 0.12, iq: 0.2, agi: 0.1 },
+    lineupSize: 11,
+    formation: [
+      { x: 0.5, y: 0.42, pos: 'BOWL' },
+      { x: 0.5, y: 0.62, pos: 'WK' },
+      { x: 0.68, y: 0.6, pos: 'AR' },
+      { x: 0.32, y: 0.56, pos: 'AR' },
+      { x: 0.2, y: 0.42, pos: 'BOWL' },
+      { x: 0.8, y: 0.42, pos: 'BOWL' },
+      { x: 0.14, y: 0.2, pos: 'BAT' },
+      { x: 0.5, y: 0.12, pos: 'BAT' },
+      { x: 0.86, y: 0.2, pos: 'BAT' },
+      { x: 0.18, y: 0.8, pos: 'BAT' },
+      { x: 0.82, y: 0.8, pos: 'BAT' },
+    ],
+    field: 'oval',
+    videoWord: 'cricket',
+  },
+  {
+    id: 'icehockey',
+    name: 'Ice hockey',
+    emoji: '🏒',
+    color: '#1D4ED8',
+    ink: '#FFFFFF',
+    positions: [
+      { id: 'G', name: 'Goaltender' },
+      { id: 'D', name: 'Defense' },
+      { id: 'C', name: 'Centre' },
+      { id: 'W', name: 'Wing' },
+    ],
+    stats: [
+      { key: 'goals', short: 'G', name: 'Goals' },
+      { key: 'assists', short: 'A', name: 'Assists' },
+      { key: 'shots', short: 'SOG', name: 'Shots on goal' },
+      { key: 'hits', short: 'HIT', name: 'Hits' },
+      { key: 'saves', short: 'SV', name: 'Saves' },
+    ],
+    weights: { spd: 0.2, pow: 0.16, skl: 0.22, sta: 0.14, iq: 0.14, agi: 0.14 },
+    lineupSize: 6,
+    formation: [
+      { x: 0.5, y: 0.9, pos: 'G' },
+      { x: 0.3, y: 0.7, pos: 'D' },
+      { x: 0.7, y: 0.7, pos: 'D' },
+      { x: 0.5, y: 0.42, pos: 'C' },
+      { x: 0.2, y: 0.36, pos: 'W' },
+      { x: 0.8, y: 0.36, pos: 'W' },
+    ],
+    field: 'rink',
+    videoWord: 'ice hockey',
+  },
+  {
+    id: 'handball',
+    name: 'Handball',
+    emoji: '🤾',
+    color: '#F59E0B',
+    ink: '#14102E',
+    positions: [
+      { id: 'GK', name: 'Goalkeeper' },
+      { id: 'LW', name: 'Left wing' },
+      { id: 'LB', name: 'Left back' },
+      { id: 'CB', name: 'Centre back' },
+      { id: 'RB', name: 'Right back' },
+      { id: 'RW', name: 'Right wing' },
+      { id: 'PV', name: 'Pivot' },
+    ],
+    stats: [
+      { key: 'goals', short: 'G', name: 'Goals' },
+      { key: 'assists', short: 'A', name: 'Assists' },
+      { key: 'shots', short: 'SH', name: 'Shots' },
+      { key: 'steals', short: 'STL', name: 'Steals' },
+      { key: 'saves', short: 'SV', name: 'Saves' },
+    ],
+    weights: { spd: 0.18, pow: 0.18, skl: 0.22, sta: 0.14, iq: 0.14, agi: 0.14 },
+    lineupSize: 7,
+    formation: [
+      { x: 0.5, y: 0.92, pos: 'GK' },
+      { x: 0.1, y: 0.4, pos: 'LW' },
+      { x: 0.28, y: 0.6, pos: 'LB' },
+      { x: 0.5, y: 0.66, pos: 'CB' },
+      { x: 0.72, y: 0.6, pos: 'RB' },
+      { x: 0.9, y: 0.4, pos: 'RW' },
+      { x: 0.5, y: 0.36, pos: 'PV' },
+    ],
+    field: 'court',
+    videoWord: 'handball',
+  },
+  {
+    id: 'tabletennis',
+    name: 'Table tennis',
+    emoji: '🏓',
+    color: '#DB2777',
+    ink: '#FFFFFF',
+    positions: [
+      { id: 'SGL', name: 'Singles' },
+      { id: 'DBL', name: 'Doubles' },
+    ],
+    stats: [
+      { key: 'gameswon', short: 'GW', name: 'Games won' },
+      { key: 'points', short: 'PTS', name: 'Points won' },
+      { key: 'aces', short: 'ACE', name: 'Service aces' },
+      { key: 'smashes', short: 'SM', name: 'Smash winners' },
+      { key: 'errors', short: 'ERR', name: 'Unforced errors' },
+    ],
+    weights: { spd: 0.18, pow: 0.08, skl: 0.3, sta: 0.08, iq: 0.18, agi: 0.18 },
+    lineupSize: 2,
+    formation: [
+      { x: 0.35, y: 0.82, pos: 'SGL' },
+      { x: 0.65, y: 0.82, pos: 'DBL' },
+    ],
+    field: 'table',
+    videoWord: 'table tennis',
   },
 ];
 

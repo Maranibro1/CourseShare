@@ -2,7 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { ATTRS, SPORT_BY_ID, country, positionName } from '../data/sports';
-import { levelFromXp, overall, tierForLevel, tierName, type Tier } from './progress';
+import { cardTier, levelFromXp, overall, tierName, type Tier } from './progress';
 import { loadImage } from './media';
 import type { Person } from './types';
 
@@ -33,7 +33,7 @@ export async function renderCardImage(p: Person, rank?: number): Promise<Blob> {
   canvas.height = H;
   const ctx = canvas.getContext('2d')!;
   const level = levelFromXp(p.xp);
-  const tier = tierForLevel(level);
+  const tier = cardTier(overall(p.attrs, p.sport));
   const [c1, c2, ink] = TIER_COLORS[tier];
   const sport = SPORT_BY_ID[p.sport];
 
@@ -154,7 +154,7 @@ function drawSilhouette(ctx: CanvasRenderingContext2D, x: number, y: number, s: 
   ctx.fill();
 }
 
-function blobToBase64(blob: Blob): Promise<string> {
+export function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');

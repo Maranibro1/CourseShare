@@ -1,17 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import { SPORTS } from '../data/sports';
-import { getWorld, scoreFor, DAY } from '../data/world';
-import { COURSES } from '../data/referee';
+import { ATTRS, SPORTS } from '../data/sports';
+import { allowsDraws, gameLength } from '../data/time';
+import { COURSES, EXAM_SIZE, course, shuffleOptions } from '../data/referee';
 import { DRILLS, drillsFor } from '../data/drills';
+import { capChange, skillTest, stepToward, targetsFromTests } from './assess';
 import { addDays, buildPlan, dayKey, trainingPattern } from './plan';
-import { applyGains, levelFromXp, levelProgress, overall, tierForLevel, xpForNext, xpToReach, ageFrom } from './progress';
+import {
+  MAX_STEP,
+  START_RATING,
+  ageFrom,
+  cardTier,
+  levelFromXp,
+  levelProgress,
+  overall,
+  startingAttributes,
+  xpForNext,
+  xpToReach,
+} from './progress';
 import { leaderboard, rankOf } from './rank';
 import { rng } from './rng';
-import { initialData, runScheduled, type Data } from './store';
-import type { League, Game, Profile } from './types';
-import { standings } from './view';
+import { ME, initialData, type Data } from './store';
+import type { Attributes } from '../data/sports';
+import type { Game, League, Person, Profile } from './types';
+import { buildView, standings } from './view';
 
-describe('levels and tiers', () => {
+const flat = (n: number): Attributes => ({ spd: n, pow: n, skl: n, sta: n, iq: n, agi: n });
+
+describe('levels', () => {
   it('needs more XP for each level', () => {
     expect(xpForNext(1)).toBe(100);
     expect(xpForNext(2)).toBe(150);
@@ -28,39 +43,62 @@ describe('levels and tiers', () => {
     expect(p.into).toBe(75);
     expect(p.needed).toBe(150);
   });
-  it('gives Bronze, Silver, Gold and Elite cards', () => {
-    expect(tierForLevel(1)).toBe('bronze');
-    expect(tierForLevel(5)).toBe('silver');
-    expect(tierForLevel(10)).toBe('gold');
-    expect(tierForLevel(20)).toBe('elite');
-  });
-  it('keeps attributes between 20 and 99 and slows gains near the top', () => {
-    const low = applyGains({ spd: 40, pow: 40, skl: 40, sta: 40, iq: 40, agi: 40 }, { spd: 1 });
-    const high = applyGains({ spd: 95, pow: 40, skl: 40, sta: 40, iq: 40, agi: 40 }, { spd: 1 });
-    expect(low.spd - 40).toBeGreaterThan(high.spd - 95);
-    expect(high.spd).toBeLessThanOrEqual(99);
-  });
-  it('weights each sport so a rating stays between 1 and 99', () => {
-    for (const s of SPORTS) {
-      const sum = Object.values(s.weights).reduce((a, b) => a + b, 0);
-      expect(sum).toBeCloseTo(1, 5);
-      expect(overall({ spd: 99, pow: 99, skl: 99, sta: 99, iq: 99, agi: 99 }, s.id)).toBe(99);
-    }
-  });
   it('works out age from a birth date', () => {
     expect(ageFrom('2010-06-15', new Date('2026-06-14'))).toBe(15);
     expect(ageFrom('2010-06-15', new Date('2026-06-15'))).toBe(16);
   });
 });
 
+describe('ratings', () => {
+  it('starts every new player at the same rating', () => {
+    const a = startingAttributes();
+    for (const k of ATTRS) expect(a[k.key]).toBe(START_RATING);
+    for (const s of SPORTS) expect(overall(a, s.id)).toBe(START_RATING);
+    expect(cardTier(overall(a, 'soccer'))).toBe('bronze');
+  });
+  it('picks the card from the overall rating', () => {
+    expect(cardTier(49)).toBe('bronze');
+    expect(cardTier(50)).toBe('silver');
+    expect(cardTier(65)).toBe('gold');
+    expect(cardTier(80)).toBe('elite');
+  });
+  it('weights each sport so a rating stays between 1 and 99', () => {
+    for (const s of SPORTS) {
+      const sum = Object.values(s.weights).reduce((a, b) => a + b, 0);
+      expect(sum).toBeCloseTo(1, 5);
+      expect(overall(flat(99), s.id)).toBe(99);
+    }
+  });
+  it('moves at most MAX_STEP points per assessment, up or down', () => {
+    const next = stepToward(flat(40), { spd: 90, pow: 10, skl: 43 });
+    expect(next.spd).toBe(40 + MAX_STEP);
+    expect(next.pow).toBe(40 - MAX_STEP);
+    expect(next.skl).toBe(43);
+    expect(next.sta).toBe(40);
+  });
+  it('ignores junk in proposed ratings', () => {
+    const next = capChange(flat(50), { spd: 'fast', pow: Number.NaN, skl: 99, iq: '52' });
+    expect(next.spd).toBe(50);
+    expect(next.pow).toBe(50);
+    expect(next.skl).toBe(50 + MAX_STEP);
+    expect(next.iq).toBe(52);
+  });
+  it('rates better test results higher', () => {
+    const slow = targetsFromTests({ sprint: 6, jump: 25, pushups: 10, shuttle: 6.5, beep: 4, skill: 5 }, []);
+    const fast = targetsFromTests({ sprint: 4, jump: 65, pushups: 50, shuttle: 4.4, beep: 12, skill: 18 }, []);
+    for (const k of ['spd', 'pow', 'sta', 'skl', 'agi'] as const) {
+      expect(fast[k] ?? 0).toBeGreaterThan(slow[k] ?? 0);
+    }
+  });
+});
+
 describe('7-day plan', () => {
   it('trains on the chosen number of days', () => {
     for (let n = 2; n <= 6; n++) expect(trainingPattern(n).filter(Boolean).length).toBe(n);
-    // The app offers 2 to 6 days; anything outside is clamped.
     expect(trainingPattern(1).filter(Boolean).length).toBe(2);
     expect(trainingPattern(7).filter(Boolean).length).toBe(6);
   });
-  it('builds 7 consecutive days with real drills for the sport', () => {
+  it('builds 7 consecutive days with real drills for every sport', () => {
     for (const s of SPORTS) {
       const plan = buildPlan({ userId: 'u1', sport: s.id, goal: 'allround', daysPerWeek: 4, experience: 'amateur', start: '2026-03-30' });
       expect(plan.days).toHaveLength(7);
@@ -76,52 +114,41 @@ describe('7-day plan', () => {
   });
 });
 
-describe('sample world', () => {
-  const now = new Date('2026-05-06T12:00:00Z').getTime();
-  it('is the same for the same country and week', () => {
-    const a = getWorld('KE', now);
-    const b = getWorld('NG', now);
-    const c = getWorld('KE', now + 2 * 3_600_000);
-    expect(a.people.map((p) => p.id)).toEqual(c.people.map((p) => p.id));
-    expect(a.people[0].name).toBe(c.people[0].name);
-    expect(b.people.some((p) => p.country === 'NG')).toBe(true);
-  });
-  it('has teams, leagues and opportunities for every sport', () => {
-    const w = getWorld('US', now);
+describe('sports content', () => {
+  it('has 11 sports, each with a full referee course, drills, a skill test and a game length', () => {
+    expect(SPORTS).toHaveLength(11);
     for (const s of SPORTS) {
-      expect(w.teams.filter((t) => t.sport === s.id).length).toBeGreaterThanOrEqual(4);
-      expect(w.leagues.filter((l) => l.sport === s.id).length).toBeGreaterThanOrEqual(1);
-      expect(w.opportunities.filter((o) => o.sport === s.id).length).toBeGreaterThan(0);
-    }
-    const ids = new Set(w.people.map((p) => p.id));
-    for (const t of w.teams) for (const pid of t.roster) expect(ids.has(pid)).toBe(true);
-  });
-  it('never produces impossible scores', () => {
-    for (let i = 0; i < 300; i++) {
-      const r = rng(i);
-      const [bh, ba] = scoreFor('basketball', r);
-      expect(bh).not.toBe(ba);
-      const [th, ta] = scoreFor('tennis', r);
-      expect(Math.max(th, ta)).toBe(2);
-      const [vh, va] = scoreFor('volleyball', r);
-      expect(Math.max(vh, va)).toBe(3);
-      const [rh, ra] = scoreFor('rugby', r);
-      expect(rh).not.toBe(1);
-      expect(ra).not.toBe(1);
-    }
-  });
-});
-
-describe('content', () => {
-  it('has a referee course and drills for every sport', () => {
-    for (const s of SPORTS) {
-      const c = COURSES.find((x) => x.sport === s.id)!;
-      expect(c).toBeTruthy();
-      expect(c.quiz.length).toBeGreaterThanOrEqual(5);
-      for (const q of [...c.quiz, ...c.incidents]) expect(q.answer).toBeLessThan(q.options.length);
-      expect(drillsFor(s.id).length).toBeGreaterThanOrEqual(5);
+      const c = COURSES.find((x) => x.sport === s.id);
+      expect(c, s.id).toBeTruthy();
+      expect(course(s.id).sport).toBe(s.id);
+      expect(c!.lessons.length).toBeGreaterThanOrEqual(7);
+      expect(c!.quiz.length).toBeGreaterThan(EXAM_SIZE);
+      expect(c!.incidents.length).toBeGreaterThanOrEqual(6);
+      for (const q of [...c!.quiz, ...c!.incidents]) {
+        expect(q.answer).toBeGreaterThanOrEqual(0);
+        expect(q.answer).toBeLessThan(q.options.length);
+        expect(new Set(q.options).size).toBe(q.options.length);
+      }
+      expect(new Set(c!.quiz.map((q) => q.q)).size).toBe(c!.quiz.length);
+      expect(new Set(c!.lessons.map((l) => l.title)).size, `${s.id} lesson titles`).toBe(c!.lessons.length);
+      expect(drillsFor(s.id).filter((d) => d.sport === s.id).length).toBeGreaterThanOrEqual(3);
+      expect(skillTest(s.id).length).toBeGreaterThan(10);
+      expect(gameLength(s.id)).toBeGreaterThan(0);
     }
     expect(new Set(DRILLS.map((d) => d.id)).size).toBe(DRILLS.length);
+    expect(allowsDraws('soccer')).toBe(true);
+    expect(allowsDraws('basketball')).toBe(false);
+  });
+  it('keeps the right answer when options are shuffled', () => {
+    const q = { q: 'x', options: ['right', 'a', 'b', 'c'], answer: 0, why: '' };
+    const seen = new Set<number>();
+    for (let i = 0; i < 50; i++) {
+      const s = shuffleOptions(q, rng(i));
+      expect(s.options[s.answer]).toBe('right');
+      expect([...s.options].sort()).toEqual([...q.options].sort());
+      seen.add(s.answer);
+    }
+    expect(seen.size).toBeGreaterThan(1);
   });
 });
 
@@ -138,57 +165,64 @@ describe('league table', () => {
   });
 });
 
-describe('rankings', () => {
-  it('ranks athletes in a sport best first and finds a player', () => {
-    const w = getWorld('GB', Date.now());
-    const lb = leaderboard(w.people, { sport: 'basketball' });
-    for (let i = 1; i < lb.length; i++) expect(lb[i - 1].rating).toBeGreaterThanOrEqual(lb[i].rating);
-    expect(rankOf(w.people, lb[2].p.id, { sport: 'basketball' })).toBe(3);
+describe('accounts on one phone', () => {
+  const profile = (id: string, name: string, role: Profile['roles'][number] = 'athlete'): Profile => ({
+    id, name, username: name.toLowerCase(), birthDate: '2004-01-01', country: 'KE', city: 'Nairobi', roles: [role],
+    sport: 'soccer', sports: ['soccer'], position: 'ST', heightCm: 175, weightKg: 70, dominant: 'Right', bio: '', experience: 'amateur',
+    goal: 'allround', daysPerWeek: 4, avatar: { skin: 1, hair: 1, jersey: '#6C4BFF', number: 9 }, createdAt: 0,
+  });
+  const account = (p: Profile, extra: Partial<Data> = {}): Data => ({ ...initialData(), profile: p, attrs: startingAttributes(), ...extra });
+
+  it('shows no one but the real accounts', () => {
+    const a = account(profile('pa', 'Amina'));
+    const v = buildView(a, { pa: a });
+    expect(v.people).toHaveLength(1);
+    expect(v.people[0].id).toBe(ME);
+    expect(v.teams).toHaveLength(0);
+    expect(v.games).toHaveLength(0);
+    expect(v.posts).toHaveLength(0);
+  });
+
+  it('joins other accounts, maps ids and counts follows and likes', () => {
+    const post = { id: 'post-a', authorId: ME, at: 1, text: 'First session done', sport: 'soccer' as const, likes: 0, comments: [] };
+    const a = account(profile('pa', 'Amina'), { myPosts: [post] });
+    const b = account(profile('pb', 'Brian', 'coach'), {
+      following: ['pa'],
+      liked: ['post-a'],
+      comments: { 'post-a': [{ id: 'c1', authorId: ME, text: 'Nice work', at: 2 }] },
+    });
+    const v = buildView(a, { pa: a, pb: b });
+    expect(v.people.map((p) => p.id).sort()).toEqual([ME, 'pb'].sort());
+    expect(v.me?.followers).toBe(1);
+    expect(v.posts).toHaveLength(1);
+    expect(v.posts[0].authorId).toBe(ME);
+    expect(v.posts[0].likes).toBe(1);
+    expect(v.posts[0].comments[0].authorId).toBe('pb');
+
+    // Seen from Brian's account, Amina is a normal person and Brian is "me".
+    const vb = buildView(b, { pa: a, pb: b });
+    expect(vb.me?.roles).toEqual(['coach']);
+    expect(vb.posts[0].authorId).toBe('pa');
+    expect(vb.posts[0].comments[0].authorId).toBe(ME);
+  });
+
+  it('hides blocked accounts', () => {
+    const a = account(profile('pa', 'Amina'), { blocked: ['pb'] });
+    const b = account(profile('pb', 'Brian'));
+    expect(buildView(a, { pa: a, pb: b }).people.map((p) => p.id)).toEqual([ME]);
   });
 });
 
-describe('simulated community', () => {
-  const profile: Profile = {
-    id: 'me', name: 'Test Player', username: 'test', birthDate: `${new Date().getFullYear() - 22}-01-01`, country: 'KE', city: 'Nairobi', roles: ['athlete'],
-    sport: 'soccer', sports: ['soccer'], position: 'ST', heightCm: 175, weightKg: 70, dominant: 'Right', bio: '', experience: 'amateur',
-    goal: 'allround', daysPerWeek: 4, avatar: { skin: 1, hair: 1, jersey: '#6C4BFF', number: 9 }, createdAt: 0,
-  };
-  const base = (): Data => ({ ...initialData(), profile, attrs: { spd: 60, pow: 60, skl: 60, sta: 60, iq: 60, agi: 60 } });
-
-  it('accepts a fitting application and declines one outside the age range', () => {
-    const now = Date.now();
-    const w = getWorld('KE', now);
-    const o = w.opportunities.find((x) => x.sport === 'soccer' && x.ageMin <= 22 && x.ageMax >= 22)!;
-    const fit = { ...profile, position: o.positions[0] ?? profile.position };
-    const s = { ...base(), profile: fit, applications: [{ id: 'a1', opportunityId: o.id, at: now, status: 'sent' as const, note: '', ratingAtApply: 99 }] };
-    const res = runScheduled(s, { id: 's1', kind: 'app-decision', ref: 'a1', due: now }, now);
-    expect(res.patch.applications?.[0].status).toBe('accepted');
-    expect(res.patch.notifications?.length).toBe(1);
-
-    const young = { ...s, profile: { ...fit, birthDate: `${new Date().getFullYear() - 8}-01-01` } };
-    const res2 = runScheduled(young, { id: 's2', kind: 'app-decision', ref: 'a1', due: now }, now);
-    expect(res2.patch.applications?.[0].status).toBe('declined');
-  });
-
-  it('replies to messages and keeps coaches sending game requests', () => {
-    const now = Date.now();
-    const w = getWorld('KE', now);
-    const coach = w.people.find((p) => p.roles.includes('coach'))!;
-    const s = { ...base(), chats: { [coach.id]: [{ id: 'm1', from: 'me', text: 'Hi coach, any tryouts soon?', at: now }] } };
-    const reply = runScheduled(s, { id: 's3', kind: 'chat-reply', ref: coach.id, due: now }, now);
-    expect(reply.patch.chats?.[coach.id]).toHaveLength(2);
-    const req = runScheduled(base(), { id: 's4', kind: 'request-in', ref: 'x', due: now }, now);
-    expect(req.patch.requests).toHaveLength(1);
-    expect(req.next).toHaveLength(1);
-    expect(req.next[0].due).toBeGreaterThan(now + 5 * 3_600_000);
-    expect(req.next[0].due).toBeLessThan(now + DAY);
-  });
-
-  it('does nothing for a blocked person', () => {
-    const now = Date.now();
-    const w = getWorld('KE', now);
-    const p = w.people[5];
-    const s = { ...base(), blocked: [p.id], chats: { [p.id]: [{ id: 'm1', from: 'me', text: 'hey', at: now }] } };
-    expect(runScheduled(s, { id: 's5', kind: 'chat-reply', ref: p.id, due: now }, now).patch.chats).toBeUndefined();
+describe('rankings', () => {
+  it('ranks athletes in a sport best first and finds a player', () => {
+    const person = (id: string, n: number): Person => ({
+      id, name: id, username: id, country: 'KE', city: '', roles: ['athlete'], sport: 'basketball', position: 'PG', age: 20,
+      heightCm: 180, weightKg: 75, attrs: flat(n), xp: 0, verified: false, followers: 0, bio: '', avatar: { skin: 1, hair: 1, jersey: '#000', number: 1 }, totals: {}, games: 0,
+    });
+    const people = [person('a', 45), person('b', 70), person('c', 55), person('d', 40)];
+    const lb = leaderboard(people, { sport: 'basketball' });
+    for (let i = 1; i < lb.length; i++) expect(lb[i - 1].rating).toBeGreaterThanOrEqual(lb[i].rating);
+    expect(lb[0].p.id).toBe('b');
+    expect(rankOf(people, 'a', { sport: 'basketball' })).toBe(3);
   });
 });

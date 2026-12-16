@@ -5,7 +5,6 @@ import { clearAll } from '../lib/persist';
 import { ageFrom } from '../lib/progress';
 import { useApp } from '../lib/store';
 import { personById, useView } from '../lib/view';
-import { getWorld } from '../data/world';
 
 export function Settings() {
   const nav = useNavigate();
@@ -20,7 +19,6 @@ export function Settings() {
   const [pin, setPin] = useState('');
   const [pinError, setPinError] = useState('');
   const [unlocked, setUnlocked] = useState(!parent?.pin);
-  const world = getWorld(profile.country);
   const v = useView();
 
   function savePin() {
@@ -119,7 +117,7 @@ export function Settings() {
                   onChange={(allowAllMessages) => s.updateProfile({ parent: { ...parent, allowAllMessages } })}
                   label="Allow messages with anyone"
                 />
-                <p className="tiny muted" style={{ marginTop: -4 }}>Off: only verified coaches, clubs and leagues can be messaged.</p>
+                <p className="tiny muted" style={{ marginTop: -4 }}>Off: only coaches, clubs and leagues can be messaged.</p>
                 <div className="btn-row">
                   <button className="btn soft sm" onClick={() => { setPinSheet('set'); setPinError(''); }}>{parent.pin ? 'Change PIN' : 'Set a parent PIN'}</button>
                   {parent.pin && <button className="btn ghost sm" onClick={() => setUnlocked(false)}>Lock</button>}
@@ -137,11 +135,11 @@ export function Settings() {
           <div className="section-head section"><h3>Blocked</h3></div>
           <div className="card" style={{ padding: '4px 12px' }}>
             {s.blocked.map((id) => {
-              const p = world.people.find((x) => x.id === id) ?? personById(v, id);
+              const p = personById(v, id) ?? (s.directory[id]?.profile ? { name: s.directory[id].profile!.name } : undefined);
               return (
                 <div key={id} className="list-item">
                   <span className="grow bold">{p?.name ?? 'Unknown'}</span>
-                  <button className="btn ghost xs" onClick={() => useApp.setState({ blocked: s.blocked.filter((x) => x !== id) })}>Unblock</button>
+                  <button className="btn ghost xs" onClick={() => s.unblock(id)}>Unblock</button>
                 </div>
               );
             })}
@@ -152,8 +150,9 @@ export function Settings() {
       <div className="section-head section"><h3>About</h3></div>
       <div className="card small stack-sm">
         <p>
-          <b>Sports App</b> keeps your card, training, posts and videos on this phone. The community you see (players, teams, leagues,
-          stores, sponsors and live games) is a sample community so every feature can be tried today.
+          <b>Sports App</b> keeps every account, card, post and video on this phone. There is no sample data: every person, team, league,
+          game, store and post you see was made by an account on this phone. Sharing with other phones needs the online backend in the
+          project’s next steps.
         </p>
         <p>Payments are demos: no money is charged and no card details are collected.</p>
         <p>Referee certificates are for officiating on Sports App and are not national federation licences.</p>
@@ -162,13 +161,24 @@ export function Settings() {
       <button
         className="btn danger block section"
         onClick={async () => {
-          if (!confirm('Delete your card, videos and all app data from this phone? This cannot be undone.')) return;
+          if (!confirm(`Delete ${s.profile?.name ?? 'this account'}, its videos and data from this phone? Other accounts stay. This cannot be undone.`)) return;
+          if (s.profile) await s.deleteAccount(s.profile.id);
+          nav('/welcome', { replace: true });
+        }}
+      >
+        Delete this account
+      </button>
+      <button
+        className="btn ghost block"
+        style={{ marginTop: 8 }}
+        onClick={async () => {
+          if (!confirm('Delete EVERY account, video and all app data on this phone? This cannot be undone.')) return;
           await clearAll();
           s.reset();
           nav('/welcome', { replace: true });
         }}
       >
-        Delete all my data
+        Delete all accounts on this phone
       </button>
 
       <Sheet open={!!pinSheet} onClose={() => setPinSheet(null)} title={pinSheet === 'set' ? 'Set parent PIN' : 'Parent PIN'}>

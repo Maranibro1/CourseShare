@@ -173,7 +173,7 @@ export function TeamScreen() {
                   style={{ color: '#fff' }}
                   onClick={() => {
                     if (!confirm(`Leave ${team.name}?`)) return;
-                    useApp.setState({ joinedTeams: s.joinedTeams.filter((x) => x !== team.id) });
+                    s.leaveTeam(team.id);
                     s.showToast(`You left ${team.name}`);
                   }}
                 >
@@ -432,7 +432,7 @@ export function NewTeam() {
     if (name.trim().length < 3) return setError('Team names need at least 3 characters.');
     if (!city.trim()) return setError('Where is the team based?');
     const sp = SPORT_BY_ID[sport];
-    const roster = play && profile.sports.includes(sport) ? [ME] : [];
+    const roster = play && profile.sport === sport && profile.roles.includes('athlete') ? [ME] : [];
     const id = s.createTeam({
       name: name.trim(),
       short: abbr,
@@ -444,7 +444,6 @@ export function NewTeam() {
       lineup: sp.formation.map(() => null),
       coachId: ME,
     });
-    if (!profile.roles.includes('coach')) s.updateProfile({ roles: [...profile.roles, 'coach'] });
     s.showToast('Team created! Now add players.');
     nav(`/team/${id}`, { replace: true });
   }

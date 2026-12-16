@@ -1,4 +1,5 @@
 import type { SportId } from './sports';
+import { EXTRA, NEW_COURSES } from './referee-more';
 
 export interface Lesson {
   title: string;
@@ -32,7 +33,7 @@ export interface Course {
  * Referee training. Rules follow the main international rulebooks named in `rulebook`;
  * local leagues can differ, and the app says so on the course page.
  */
-export const COURSES: Course[] = [
+const BASE_COURSES: Course[] = [
   {
     sport: 'soccer',
     rulebook: 'IFAB Laws of the Game',
@@ -393,8 +394,29 @@ export const COURSES: Course[] = [
   },
 ];
 
+export const COURSES: Course[] = [
+  ...BASE_COURSES.map((c) => {
+    const extra = EXTRA[c.sport];
+    return extra ? { ...c, lessons: [...c.lessons, ...extra.lessons], quiz: [...c.quiz, ...extra.quiz] } : c;
+  }),
+  ...NEW_COURSES,
+];
+
 export function course(sportId: SportId): Course {
-  return COURSES.find((c) => c.sport === sportId)!;
+  return COURSES.find((c) => c.sport === sportId) ?? COURSES[0];
 }
 
 export const PASS_MARK = 0.8;
+
+/** Questions drawn for one certification exam. */
+export const EXAM_SIZE = 12;
+
+/** Return the item with its options in a random order, so the right answer isn't always in the same place. */
+export function shuffleOptions<T extends { options: string[]; answer: number }>(item: T, rand: () => number = Math.random): T {
+  const order = item.options.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return { ...item, options: order.map((i) => item.options[i]), answer: order.indexOf(item.answer) };
+}

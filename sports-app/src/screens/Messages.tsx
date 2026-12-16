@@ -5,16 +5,16 @@ import { Avatar, Empty, TopBar, Verified } from '../components/ui';
 import { ago } from '../lib/format';
 import { ageFrom } from '../lib/progress';
 import { ME, useApp, type Data } from '../lib/store';
-import type { Person } from '../lib/types';
+import { ROLES, type Person } from '../lib/types';
 import { personById, useView } from '../lib/view';
 
-/** Under-18s can message only verified coaches, clubs and league organisers, unless a parent allows more. */
+/** Under-18s can message only coaches, clubs and league organisers, unless a parent allows more. */
 export function canMessage(s: Data, p: Person): boolean {
   const profile = s.profile!;
   if (s.blocked.includes(p.id)) return false;
   const minor = ageFrom(profile.birthDate) < 18;
   if (!minor || profile.parent?.allowAllMessages) return true;
-  return p.verified && p.roles.some((r) => r === 'coach' || r === 'club' || r === 'league');
+  return p.roles.some((r) => r === 'coach' || r === 'club' || r === 'league');
 }
 
 export function Messages() {
@@ -51,7 +51,7 @@ export function Messages() {
           {results.map((p) => {
             const ok = canMessage(s, p);
             return (
-              <button key={p.id} className="list-item" style={{ width: '100%', textAlign: 'left', opacity: ok ? 1 : 0.5 }} onClick={() => (ok ? nav(`/chat/${p.id}`) : s.showToast('Under-18 accounts can only message verified coaches and clubs'))}>
+              <button key={p.id} className="list-item" style={{ width: '100%', textAlign: 'left', opacity: ok ? 1 : 0.5 }} onClick={() => (ok ? nav(`/chat/${p.id}`) : s.showToast('Under-18 accounts can only message coaches, clubs and leagues'))}>
                 <Avatar photo={p.photo} spec={p.avatar} size={38} />
                 <span className="grow">
                   <b>
@@ -59,7 +59,7 @@ export function Messages() {
                     {p.verified && <Verified />}
                   </b>
                   <div className="tiny muted">
-                    @{p.username} · {p.roles.includes('coach') ? 'Coach' : p.roles.includes('league') ? 'League' : 'Athlete'}
+                    @{p.username} · {ROLES.find((r) => r.id === p.roles[0])?.name}
                   </div>
                 </span>
               </button>
@@ -96,7 +96,7 @@ export function Messages() {
       </div>
       {ageFrom(s.profile!.birthDate) < 18 && !s.profile!.parent?.allowAllMessages && (
         <p className="tiny muted center" style={{ marginTop: 12 }}>
-          🛡️ Under-18 safety: you can message verified coaches, clubs and leagues. A parent can change this in Settings.
+          🛡️ Under-18 safety: you can message coaches, clubs and leagues. A parent can change this in Settings.
         </p>
       )}
     </div>
@@ -112,7 +112,6 @@ export function Chat() {
   const endRef = useRef<HTMLDivElement>(null);
   const p = personById(v, id);
   const msgs = s.chats[id] ?? [];
-  const waiting = s.scheduled.some((x) => x.kind === 'chat-reply' && x.ref === id);
   const markRead = s.markChatRead;
 
   useEffect(() => {
@@ -120,7 +119,7 @@ export function Chat() {
   }, [id, msgs.length, markRead]);
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [msgs.length, waiting]);
+  }, [msgs.length]);
 
   if (!p || id === ME) return <div className="screen no-nav"><TopBar title="Chat" /><Empty emoji="💬" title="Conversation not available" /></div>;
   const allowed = canMessage(s, p);
@@ -146,13 +145,6 @@ export function Chat() {
             <span className="time">{new Date(m.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>
           </div>
         ))}
-        {waiting && (
-          <div className="bubble theirs typing">
-            <i />
-            <i />
-            <i />
-          </div>
-        )}
         <div ref={endRef} />
       </div>
       {allowed ? (
@@ -187,7 +179,7 @@ export function Chat() {
         </form>
       ) : (
         <div className="composer small muted center" style={{ justifyContent: 'center' }}>
-          🛡️ Under-18 accounts can only message verified coaches and clubs.
+          🛡️ Under-18 accounts can only message coaches, clubs and leagues.
         </div>
       )}
     </div>

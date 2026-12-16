@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Avatar, Segmented, Verified } from '../components/ui';
 import { SPORTS, SPORT_BY_ID, country, type SportId } from '../data/sports';
-import { levelFromXp, tierForLevel } from '../lib/progress';
+import { cardTier, levelFromXp, overall } from '../lib/progress';
 import { leaderboard, type AgeGroup } from '../lib/rank';
 import { TIER_COLORS } from '../lib/share';
 import { ME, useApp } from '../lib/store';
@@ -99,7 +99,7 @@ export function Rankings() {
         <div className="podium section">
           {[top3[1], top3[0], top3[2]].map((x, i) => {
             const place = [2, 1, 3][i];
-            const tier = tierForLevel(levelFromXp(x.p.xp));
+            const tier = cardTier(overall(x.p.attrs, x.p.sport));
             return (
               <button key={x.p.id} onClick={() => nav(x.p.id === ME ? '/me' : `/player/${x.p.id}`)}>
                 <div style={{ display: 'flex', justifyContent: 'center' }}>

@@ -60,3 +60,24 @@ export async function clearAll(): Promise<void> {
     if (media) await clear(media);
   }
 }
+
+const ACCOUNT_PREFIX = 'acct:';
+
+/** Every saved account on this phone except the signed-in one lives under its own key. */
+export async function loadAccounts<T>(): Promise<Record<string, T>> {
+  if (!db) return {};
+  const { entries } = await import('idb-keyval');
+  const out: Record<string, T> = {};
+  for (const [key, value] of await entries(db)) {
+    if (typeof key === 'string' && key.startsWith(ACCOUNT_PREFIX)) out[key.slice(ACCOUNT_PREFIX.length)] = value as T;
+  }
+  return out;
+}
+
+export async function saveAccount<T>(id: string, data: T): Promise<void> {
+  if (db) await set(ACCOUNT_PREFIX + id, data, db);
+}
+
+export async function removeAccount(id: string): Promise<void> {
+  if (db) await del(ACCOUNT_PREFIX + id, db);
+}

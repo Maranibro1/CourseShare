@@ -273,7 +273,7 @@ export function Play() {
                       {o.title}
                     </b>
                     <div className="small muted">
-                      {dateOnly(o.at)} · {(s.applicants[o.id] ?? []).length} applicants
+                      {dateOnly(o.at)} · {v.applications.filter((a) => a.opportunityId === o.id).length} applicants
                     </div>
                   </div>
                   <IChevron className="chev" />

@@ -1,18 +1,18 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PlayerCard } from '../components/PlayerCard';
 import { Confetti } from '../components/Confetti';
 import { IBack, ICamera } from '../components/Icons';
 import { Field, Stepper } from '../components/ui';
-import { ATTRS, COUNTRIES, SPORTS, country, type AttrKey, type SportId, SPORT_BY_ID } from '../data/sports';
+import { CameraCapture } from '../components/CameraCapture';
+import { COUNTRIES, SPORTS, country, type SportId, SPORT_BY_ID } from '../data/sports';
 import { GOALS, type Goal } from '../lib/plan';
-import { EXPERIENCE, ageFrom, startingAttributes, type Experience } from '../lib/progress';
-import { squareDataUrl } from '../lib/media';
+import { EXPERIENCE, START_RATING, ageFrom, startingAttributes, type Experience } from '../lib/progress';
 import { uid } from '../lib/rng';
 import { useApp } from '../lib/store';
 import { ROLES, type Person, type Profile, type Role } from '../lib/types';
 
-type Step = 'roles' | 'about' | 'sport' | 'body' | 'level' | 'goal' | 'parent' | 'reveal';
+type Step = 'roles' | 'about' | 'sport' | 'photo' | 'level' | 'goal' | 'parent' | 'reveal';
 
 const JERSEYS = ['#6C4BFF', '#FF4FA3', '#FF7A1A', '#12C26B', '#2F80FF', '#14102E'];
 
@@ -20,21 +20,22 @@ export function Onboarding() {
   const nav = useNavigate();
   const complete = useApp((s) => s.completeOnboarding);
   const [step, setStep] = useState<Step>('roles');
-  const [roles, setRoles] = useState<Role[]>(['athlete']);
+  const [role, setRole] = useState<Role>('athlete');
+  const roles: Role[] = [role];
+  const directory = useApp((s) => s.directory);
+  const taken = new Set(Object.values(directory).map((d) => d.profile?.username));
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
   const [birthDate, setBirthDate] = useState('');
   const [countryCode, setCountry] = useState('KE');
   const [city, setCity] = useState('Nairobi');
   const [sport, setSport] = useState<SportId>('basketball');
-  const [extraSports, setExtraSports] = useState<SportId[]>([]);
   const [position, setPosition] = useState('PG');
   const [heightCm, setHeight] = useState(175);
   const [weightKg, setWeight] = useState(68);
   const [dominant, setDominant] = useState<Profile['dominant']>('Right');
   const [photo, setPhoto] = useState<string | undefined>();
   const [experience, setExperience] = useState<Experience>('amateur');
-  const [self, setSelf] = useState<Record<AttrKey, number>>({ spd: 3, pow: 3, skl: 3, sta: 3, iq: 3, agi: 3 });
   const [goal, setGoal] = useState<Goal>('allround');
   const [days, setDays] = useState(4);
   const [parentName, setParentName] = useState('');
@@ -43,22 +44,22 @@ export function Onboarding() {
   const [error, setError] = useState('');
   const [jersey] = useState(() => JERSEYS[Math.floor(Math.random() * JERSEYS.length)]);
   const [number] = useState(() => 1 + Math.floor(Math.random() * 98));
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [camera, setCamera] = useState(false);
 
-  const isAthlete = roles.includes('athlete');
+  const isAthlete = role === 'athlete';
   const age = ageFrom(birthDate);
   const minor = birthDate !== '' && age < 18;
 
   const steps: Step[] = useMemo(() => {
-    const list: Step[] = ['roles', 'about', 'sport'];
-    if (isAthlete) list.push('body', 'level', 'goal');
+    const list: Step[] = ['roles', 'about', 'sport', 'photo'];
+    if (isAthlete) list.push('level', 'goal');
     if (minor) list.push('parent');
     list.push('reveal');
     return list;
   }, [isAthlete, minor]);
   const index = steps.indexOf(step);
 
-  const attrs = useMemo(() => startingAttributes(isAthlete ? experience : 'beginner', isAthlete ? self : {}), [experience, self, isAthlete]);
+  const attrs = useMemo(() => startingAttributes(), []);
   const profileId = useMemo(() => uid('u'), []);
 
   const preview: Person = {
@@ -87,15 +88,18 @@ export function Onboarding() {
   function validate(): string {
     switch (step) {
       case 'roles':
-        return roles.length ? '' : 'Pick at least one.';
+        return '';
       case 'about': {
         if (name.trim().length < 2) return 'Enter your name.';
         if (!/^[a-z0-9_]{3,20}$/.test(username)) return 'Username: 3–20 letters, numbers or _.';
+        if (taken.has(username)) return 'Another account on this phone already uses that username.';
         if (!birthDate) return 'Enter your date of birth.';
         if (age < 8 || age > 100) return 'Check your date of birth.';
         if (!city.trim()) return 'Enter your city.';
         return '';
       }
+      case 'photo':
+        return photo ? '' : 'Take a photo with the camera to continue.';
       case 'parent': {
         if (parentName.trim().length < 2) return 'Enter your parent or guardian’s name.';
         if (!/^\S+@\S+\.\S+$/.test(parentEmail)) return 'Enter a valid email for your parent or guardian.';
@@ -132,7 +136,7 @@ export function Onboarding() {
       city: city.trim(),
       roles,
       sport,
-      sports: [sport, ...extraSports.filter((s) => s !== sport)],
+      sports: [sport],
       position,
       heightCm,
       weightKg,
@@ -146,17 +150,8 @@ export function Onboarding() {
       parent: minor ? { name: parentName.trim(), email: parentEmail.trim(), consentAt: Date.now(), allowAllMessages: false } : undefined,
       createdAt: Date.now(),
     };
-    complete(profile, attrs);
+    complete(profile);
     nav('/', { replace: true });
-  }
-
-  async function onPhoto(f: File | undefined) {
-    if (!f) return;
-    try {
-      setPhoto(await squareDataUrl(f));
-    } catch {
-      setError('Could not open that photo. Try another one.');
-    }
   }
 
   return (
@@ -177,19 +172,21 @@ export function Onboarding() {
 
       {step === 'roles' && (
         <>
-          <h1>What brings you here?</h1>
+          <h1>What do you want to do?</h1>
           <p className="muted" style={{ margin: '6px 0 16px' }}>
-            Pick all that fit. You can change this later.
+            Pick one. Each account has one role and one sport. Want another? Add a second account later from the Me page.
           </p>
-          <div className="stack-sm">
+          <div className="stack-sm" role="radiogroup" aria-label="Role">
             {ROLES.map((r) => {
-              const on = roles.includes(r.id);
+              const on = role === r.id;
               return (
                 <button
                   key={r.id}
+                  role="radio"
+                  aria-checked={on}
                   className={`option${on ? ' on' : ''}`}
                   style={{ width: '100%', display: 'flex', gap: 12, alignItems: 'center' }}
-                  onClick={() => setRoles(on ? roles.filter((x) => x !== r.id) : [...roles, r.id])}
+                  onClick={() => setRole(r.id)}
                 >
                   <span style={{ fontSize: 28 }}>{r.emoji}</span>
                   <span className="grow">
@@ -253,7 +250,7 @@ export function Onboarding() {
           </div>
           {minor && (
             <div className="card flat small" style={{ background: '#fff8e6', borderColor: '#ffe3a3' }}>
-              🛡️ You’re under 18, so we’ll ask a parent or guardian to agree, and messages are limited to verified coaches and clubs.
+              🛡️ You’re under 18, so we’ll ask a parent or guardian to agree, and messages are limited to coaches, clubs and leagues.
             </div>
           )}
         </>
@@ -263,7 +260,7 @@ export function Onboarding() {
         <>
           <h1>Pick your sport</h1>
           <p className="muted" style={{ margin: '6px 0 16px' }}>
-            Your main sport sets your card, rankings and training.
+            {isAthlete ? 'Your sport sets your card, rankings and training.' : role === 'fan' ? 'The sport you follow most.' : 'The sport you work in. One sport per account.'}
           </p>
           <div className="option-grid">
             {SPORTS.map((s) => (
@@ -273,7 +270,6 @@ export function Onboarding() {
                 onClick={() => {
                   setSport(s.id);
                   setPosition(s.positions[0].id);
-                  setExtraSports(extraSports.filter((x) => x !== s.id));
                 }}
                 style={sport === s.id ? { borderColor: s.color, background: s.color + '18' } : undefined}
               >
@@ -282,75 +278,65 @@ export function Onboarding() {
               </button>
             ))}
           </div>
-          <h3 style={{ margin: '20px 0 10px' }}>{isAthlete ? 'Your position' : 'Favourite position to watch'}</h3>
-          <div className="chip-wrap">
+          {isAthlete && <h3 style={{ margin: '20px 0 10px' }}>Your position</h3>}
+          {isAthlete && <div className="chip-wrap">
             {SPORT_BY_ID[sport].positions.map((p) => (
               <button key={p.id} className={`chip wrap${position === p.id ? ' on' : ''}`} onClick={() => setPosition(p.id)}>
                 {p.name}
               </button>
             ))}
-          </div>
-          <h3 style={{ margin: '20px 0 10px' }}>Other sports you play (optional)</h3>
-          <div className="chip-wrap">
-            {SPORTS.filter((s) => s.id !== sport).map((s) => {
-              const on = extraSports.includes(s.id);
-              return (
-                <button key={s.id} className={`chip wrap${on ? ' on' : ''}`} onClick={() => setExtraSports(on ? extraSports.filter((x) => x !== s.id) : [...extraSports, s.id])}>
-                  {s.emoji} {s.name}
-                </button>
-              );
-            })}
-          </div>
+          </div>}
         </>
       )}
 
-      {step === 'body' && (
+      {step === 'photo' && (
         <>
-          <h1>Build your card</h1>
+          <h1>{isAthlete ? 'Build your card' : 'Your profile photo'}</h1>
           <p className="muted" style={{ margin: '6px 0 16px' }}>
-            Add a clear photo of your face and your physical stats.
+            Take a clear photo of your face with the camera. Photos from your gallery aren’t accepted, so everyone’s picture is real and current.
           </p>
           <div className="row" style={{ marginBottom: 18 }}>
             <button
-              onClick={() => fileRef.current?.click()}
+              onClick={() => setCamera(true)}
               style={{ width: 96, height: 96, borderRadius: '50%', overflow: 'hidden', background: '#fff', boxShadow: 'var(--shadow)', display: 'grid', placeItems: 'center', flexShrink: 0 }}
-              aria-label="Add photo"
+              aria-label="Take photo"
             >
               {photo ? <img src={photo} alt="Your photo" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <ICamera width={32} height={32} color="var(--violet)" />}
             </button>
             <div>
-              <button className="btn soft sm" onClick={() => fileRef.current?.click()}>
-                {photo ? 'Change photo' : 'Add a photo'}
+              <button className="btn grad sm" onClick={() => setCamera(true)}>
+                {photo ? 'Retake photo' : 'Open camera'}
               </button>
               <p className="tiny muted" style={{ marginTop: 6 }}>
-                Optional. It stays on your phone.
+                It stays on this phone.
               </p>
             </div>
-            <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => void onPhoto(e.target.files?.[0])} />
           </div>
-          <div className="card stack">
-            <div className="row between">
-              <b>Height</b>
-              <Stepper value={heightCm} onChange={setHeight} min={120} max={230} />
-            </div>
-            <div className="row between">
-              <b>Weight (kg)</b>
-              <Stepper value={weightKg} onChange={setWeight} min={30} max={160} />
-            </div>
-            <div className="row between">
-              <b>Strong side</b>
-              <div className="chip-wrap">
-                {(['Right', 'Left', 'Both'] as const).map((d) => (
-                  <button key={d} className={`chip${dominant === d ? ' on' : ''}`} onClick={() => setDominant(d)}>
-                    {d}
-                  </button>
-                ))}
+          <CameraCapture open={camera} onClose={() => setCamera(false)} onPhoto={setPhoto} />
+          {isAthlete && (
+            <>
+              <div className="card stack">
+                <div className="row between">
+                  <b>Height (cm)</b>
+                  <Stepper value={heightCm} onChange={setHeight} min={120} max={230} />
+                </div>
+                <div className="row between">
+                  <b>Weight (kg)</b>
+                  <Stepper value={weightKg} onChange={setWeight} min={30} max={160} />
+                </div>
+                <div className="row between">
+                  <b>Strong side</b>
+                  <div className="chip-wrap">
+                    {(['Right', 'Left', 'Both'] as const).map((d) => (
+                      <button key={d} className={`chip${dominant === d ? ' on' : ''}`} onClick={() => setDominant(d)}>
+                        {d}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
-          <p className="tiny muted" style={{ marginTop: 8 }}>
-            Height in centimetres, weight in kilograms.
-          </p>
+            </>
+          )}
         </>
       )}
 
@@ -358,7 +344,7 @@ export function Onboarding() {
         <>
           <h1>Where are you now?</h1>
           <p className="muted" style={{ margin: '6px 0 16px' }}>
-            Be honest: your card grows as you train.
+            This sets how hard your training plan is. It does not change your rating.
           </p>
           <div className="option-grid">
             {EXPERIENCE.map((e) => (
@@ -368,23 +354,11 @@ export function Onboarding() {
               </button>
             ))}
           </div>
-          <h3 style={{ margin: '20px 0 4px' }}>Rate yourself</h3>
-          <p className="small muted" style={{ marginBottom: 10 }}>
-            1 = needs work, 5 = a strength
-          </p>
-          <div className="card stack">
-            {ATTRS.map((a) => (
-              <div key={a.key} className="row between">
-                <b>{a.name}</b>
-                <div className="rating-dots">
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <button key={n} className={self[a.key] === n ? 'on' : ''} onClick={() => setSelf({ ...self, [a.key]: n })} aria-label={`${a.name} ${n}`}>
-                      {n}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
+          <div className="card flat small" style={{ marginTop: 16 }}>
+            <b>How ratings work</b>
+            <div style={{ marginTop: 4 }}>
+              Everyone starts at {START_RATING}. Your rating only goes up when you’re assessed: take the AI assessment (fitness and skill tests) or get rated by a certified referee after a game. Training earns XP and levels, not rating points.
+            </div>
           </div>
         </>
       )}
@@ -427,7 +401,7 @@ export function Onboarding() {
           </Field>
           <div className="card flat stack-sm small">
             <b>What we do for under-18s</b>
-            <div>• Only verified coaches and clubs can message you.</div>
+            <div>• You can only message coaches, clubs and leagues.</div>
             <div>• Your exact birthday is never shown, only your age.</div>
             <div>• A parent PIN can be set in Settings to unlock more.</div>
           </div>
@@ -441,9 +415,9 @@ export function Onboarding() {
       {step === 'reveal' && (
         <>
           <Confetti />
-          <h1 className="center">Your card is ready!</h1>
+          <h1 className="center">{isAthlete ? 'Your card is ready!' : 'You’re all set!'}</h1>
           <p className="muted center" style={{ margin: '6px 0 18px' }}>
-            Tap it to flip. Train to level it up from Bronze to Gold and beyond.
+            {isAthlete ? `You start at ${START_RATING}. Get assessed by the AI or a referee to climb.` : 'Welcome in. Everything you see is made by real people.'}
           </p>
           <div style={{ width: '78%', margin: '0 auto' }}>
             <PlayerCard p={preview} />

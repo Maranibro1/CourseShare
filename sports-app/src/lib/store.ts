@@ -1,13 +1,14 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { drill as getDrill } from '../data/drills';
-import { ATTRS, type Attributes, type SportId, SPORT_BY_ID } from '../data/sports';
-import { DAY, getWorld, HOUR } from '../data/world';
+import { type Attributes, type SportId, SPORT_BY_ID } from '../data/sports';
+import { DAY } from '../data/time';
 import { course, PASS_MARK } from '../data/referee';
-import { idbStorage } from './persist';
+import { deleteMedia, idbStorage, loadAccounts, removeAccount, saveAccount } from './persist';
 import { buildPlan, dayKey, type Goal, type Plan } from './plan';
-import { applyGains, levelFromXp, overall, tierForLevel, tierName, XP, ageFrom } from './progress';
-import { hash, int, pick, rng, uid } from './rng';
+import { levelFromXp, overall, startingAttributes, XP, ageFrom } from './progress';
+import { REF_COOLDOWN, SELF_COOLDOWN, capChange, changeSummary, type Assessment } from './assess';
+import { uid } from './rng';
 import type {
   Application,
   Certificate,
@@ -26,37 +27,17 @@ import type {
   Post,
   Product,
   Profile,
+  Role,
   Settings,
-  SponsorDeal,
   Store,
   Team,
   Ticket,
 } from './types';
-import { replyFor } from './replies';
 
+/** In an account's own data, ME is that account. Other accounts are stored by their profile id. */
 export const ME = 'me';
 export const TICKET_FEE = 0.05;
 export const MERCH_FEE = 0.08;
-export const SPONSOR_FEE = 0.1;
-
-type ScheduledKind =
-  | 'app-viewed'
-  | 'app-decision'
-  | 'request-in'
-  | 'request-reply'
-  | 'chat-reply'
-  | 'deal-decision'
-  | 'applicant'
-  | 'followers'
-  | 'store-sale'
-  | 'post-likes';
-
-interface Scheduled {
-  id: string;
-  due: number;
-  kind: ScheduledKind;
-  ref: string;
-}
 
 export interface Workout {
   id: string;
@@ -68,14 +49,15 @@ export interface Workout {
 }
 
 export interface Celebration {
-  kind: 'level' | 'tier' | 'cert';
+  kind: 'level' | 'tier' | 'cert' | 'rating';
   title: string;
   body: string;
+  /** Where "See certificate" goes. */
+  link?: string;
 }
 
 export interface Reward {
   xp: number;
-  gains: Partial<Attributes>;
   levelUp?: { from: number; to: number };
 }
 
@@ -88,9 +70,9 @@ export interface Data {
   workouts: Workout[];
   streak: { last: string; count: number };
   following: string[];
-  followers: number;
   liked: string[];
   myPosts: Post[];
+  /** Comments this account wrote, by post id. */
   comments: Record<string, Comment[]>;
   highlights: Highlight[];
   applications: Application[];
@@ -103,34 +85,38 @@ export interface Data {
   joinedTeams: string[];
   myLeagues: League[];
   myGames: Game[];
-  results: Record<string, [number, number]>;
   myOpportunities: Opportunity[];
-  applicants: Record<string, string[]>;
   shortlist: string[];
   tickets: Ticket[];
   cart: { productId: string; qty: number; size?: string }[];
   orders: Order[];
   myStore: Store | null;
   myProducts: Product[];
-  deals: SponsorDeal[];
   formats: CustomFormat[];
   certificates: Certificate[];
   lessonsDone: Record<string, number[]>;
   refCalls: { total: number; correct: number; seen: string[] };
   coachChat: { role: 'user' | 'assistant'; text: string; at: number }[];
-  scheduled: Scheduled[];
+  assessments: Assessment[];
+  /** Ratings this referee gave, for the cooldown. */
+  ratingsGiven: { personId: string; at: number }[];
   blocked: string[];
   settings: Settings;
 }
 
+export const DATA_KEYS = (): (keyof Data)[] => Object.keys(initialData()) as (keyof Data)[];
+
 interface Actions {
   hydrated: boolean;
+  /** Every other account saved on this phone, by profile id. */
+  directory: Record<string, Data>;
+  accountsLoaded: boolean;
   celebration: Celebration | null;
   toast: { id: number; text: string } | null;
   showToast: (text: string) => void;
   clearCelebration: () => void;
 
-  completeOnboarding: (profile: Profile, attrs: Attributes) => void;
+  completeOnboarding: (profile: Profile) => void;
   updateProfile: (patch: Partial<Profile>) => void;
   setSettings: (patch: Partial<Settings>) => void;
   regeneratePlan: (goal?: Goal, daysPerWeek?: number) => void;
@@ -146,9 +132,11 @@ interface Actions {
   addComment: (postId: string, text: string) => void;
   toggleFollow: (personId: string) => void;
   block: (personId: string) => void;
+  unblock: (personId: string) => void;
 
   apply: (opportunityId: string, note: string) => void;
   withdraw: (applicationId: string) => void;
+  decideApplication: (athleteId: string, opportunityId: string, accept: boolean) => void;
   respondRequest: (id: string, accept: boolean) => void;
   sendGameRequest: (req: Omit<GameRequest, 'id' | 'direction' | 'status' | 'createdAt'>) => void;
   markRequestLogged: (id: string) => void;
@@ -160,12 +148,14 @@ interface Actions {
   createTeam: (team: Omit<Team, 'id' | 'mine' | 'updates'>) => string;
   updateTeam: (id: string, patch: Partial<Team>) => void;
   deleteTeam: (id: string) => void;
+  leaveTeam: (id: string) => void;
   postTeamUpdate: (teamId: string, text: string) => void;
   createLeague: (league: Omit<League, 'id' | 'mine'>, schedule: { start: number; venueCity: string; price: number }) => string;
   deleteLeague: (id: string) => void;
   createGame: (game: Omit<Game, 'id' | 'mine'>) => string;
   recordResult: (gameId: string, home: number, away: number) => void;
   createOpportunity: (opp: Omit<Opportunity, 'id' | 'mine' | 'coachId'>) => string;
+  deleteOpportunity: (id: string) => void;
   toggleShortlist: (personId: string) => void;
 
   buyTickets: (t: Omit<Ticket, 'id' | 'boughtAt' | 'code'>) => string;
@@ -176,7 +166,6 @@ interface Actions {
   addProduct: (p: Omit<Product, 'id' | 'storeId'>) => void;
   removeProduct: (id: string) => void;
 
-  applySponsor: (sponsorId: string, value: number) => void;
   createFormat: (f: Omit<CustomFormat, 'id' | 'createdAt'>) => string;
   deleteFormat: (id: string) => void;
 
@@ -184,27 +173,32 @@ interface Actions {
   finishQuiz: (sport: SportId, correct: number, total: number) => boolean;
   refCall: (key: string, correct: boolean) => void;
 
+  /** Saves a self-assessment (built-in evaluator or Claude). Null while the cooldown runs. */
+  saveAssessment: (a: { source: 'ai' | 'claude'; proposed: Partial<Record<keyof Attributes, unknown>>; note: string }) => Assessment | null;
+  /** A certified referee rates another account's athlete. Returns an error message or null. */
+  rateAthlete: (athleteId: string, proposed: Attributes, note: string) => string | null;
+
   addCoachMessage: (role: 'user' | 'assistant', text: string) => void;
   clearCoachChat: () => void;
 
-  tick: (now?: number) => void;
+  loadDirectory: () => Promise<void>;
+  logout: () => void;
+  switchAccount: (id: string) => void;
+  deleteAccount: (id: string) => Promise<void>;
   reset: () => void;
 }
 
 export type AppState = Data & Actions;
 
-const DEFAULT_ATTRS: Attributes = { spd: 45, pow: 45, skl: 45, sta: 45, iq: 45, agi: 45 };
-
 export const initialData = (): Data => ({
   profile: null,
-  attrs: { ...DEFAULT_ATTRS },
+  attrs: startingAttributes(),
   xp: 0,
   plan: null,
   done: {},
   workouts: [],
   streak: { last: '', count: 0 },
   following: [],
-  followers: 0,
   liked: [],
   myPosts: [],
   comments: {},
@@ -219,47 +213,69 @@ export const initialData = (): Data => ({
   joinedTeams: [],
   myLeagues: [],
   myGames: [],
-  results: {},
   myOpportunities: [],
-  applicants: {},
   shortlist: [],
   tickets: [],
   cart: [],
   orders: [],
   myStore: null,
   myProducts: [],
-  deals: [],
   formats: [],
   certificates: [],
   lessonsDone: {},
   refCalls: { total: 0, correct: 0, seen: [] },
   coachChat: [],
-  scheduled: [],
+  assessments: [],
+  ratingsGiven: [],
   blocked: [],
   settings: { lowData: false, units: 'metric', claudeKey: '', haptics: true },
 });
+
+/** Only the saved fields of the state. */
+export function dataOf(s: Data): Data {
+  const out = {} as Record<string, unknown>;
+  for (const k of DATA_KEYS()) out[k] = s[k];
+  return out as unknown as Data;
+}
+
+/** Fills in fields added after an account was saved. */
+export function normalizeData(d: Partial<Data>): Data {
+  const base = initialData();
+  return { ...base, ...d, settings: { ...base.settings, ...(d.settings ?? {}) } } as Data;
+}
 
 function notify(n: Omit<Notification, 'id' | 'at'>, at = Date.now()): Notification {
   return { ...n, id: uid('n'), at };
 }
 
-function schedule(kind: ScheduledKind, ref: string, inMs: number, now = Date.now()): Scheduled {
-  return { id: uid('s'), kind, ref, due: now + inMs };
+function addNote(list: Notification[], n: Omit<Notification, 'id' | 'at'>): Notification[] {
+  return [notify(n), ...list].slice(0, 150);
+}
+
+/** The one role this account has. */
+export function roleOf(p: Pick<Profile, 'roles'> | null | undefined): Role {
+  return p?.roles[0] ?? 'fan';
 }
 
 export function myRating(s: Pick<Data, 'attrs' | 'profile'>): number {
   return s.profile ? overall(s.attrs, s.profile.sport) : 0;
 }
 
-export function mePerson(s: Data): Person | null {
+/** Season totals for the account's sport. */
+export function seasonTotals(sport: SportId, logs: GameLog[]): Record<string, number> {
+  const totals: Record<string, number> = {};
+  for (const st of SPORT_BY_ID[sport].stats) totals[st.key] = 0;
+  for (const g of logs) if (g.sport === sport) for (const [k, v] of Object.entries(g.stats)) totals[k] = (totals[k] ?? 0) + v;
+  return totals;
+}
+
+/** The account as a person, with `id` as given (ME for the signed-in account). */
+export function personOf(s: Data, id = ME): Person | null {
   const p = s.profile;
   if (!p) return null;
   const sportLogs = s.gameLogs.filter((g) => g.sport === p.sport);
-  const totals: Record<string, number> = {};
-  for (const st of SPORT_BY_ID[p.sport].stats) totals[st.key] = 0;
-  for (const g of sportLogs) for (const [k, v] of Object.entries(g.stats)) totals[k] = (totals[k] ?? 0) + v;
   return {
-    id: ME,
+    id,
     name: p.name,
     username: p.username,
     country: p.country,
@@ -272,16 +288,18 @@ export function mePerson(s: Data): Person | null {
     weightKg: p.weightKg,
     attrs: s.attrs,
     xp: s.xp,
-    verified: sportLogs.some((g) => g.verified),
-    followers: s.followers,
+    verified: s.assessments.some((a) => a.source === 'referee'),
+    followers: 0,
     bio: p.bio,
     avatar: p.avatar,
     photo: p.photo,
-    totals,
+    totals: seasonTotals(p.sport, sportLogs),
     games: sportLogs.length,
     teamId: s.joinedTeams[0],
   };
 }
+
+export const mePerson = (s: Data): Person | null => personOf(s, ME);
 
 /** Rewards XP and handles level and tier ups. Returns the patch to apply. */
 function withXp(s: Data, amount: number, title: string): { patch: Partial<Data>; celebration: Celebration | null; levelUp?: { from: number; to: number } } {
@@ -289,20 +307,9 @@ function withXp(s: Data, amount: number, title: string): { patch: Partial<Data>;
   const xp = s.xp + amount;
   const to = levelFromXp(xp);
   if (to <= from) return { patch: { xp }, celebration: null };
-  const fromTier = tierForLevel(from);
-  const toTier = tierForLevel(to);
-  const tierUp = fromTier !== toTier;
-  const celebration: Celebration = tierUp
-    ? { kind: 'tier', title: `${tierName(toTier)} card unlocked!`, body: `You reached level ${to}. Your card is now ${tierName(toTier)}.` }
-    : { kind: 'level', title: `Level ${to}!`, body: `${title} pushed you to level ${to}. Keep going!` };
+  const celebration: Celebration = { kind: 'level', title: `Level ${to}!`, body: `${title} pushed you to level ${to}. Keep going!` };
   return {
-    patch: {
-      xp,
-      notifications: [
-        notify({ title: celebration.title, body: celebration.body, icon: tierUp ? '🏅' : '⬆️', link: '/me' }),
-        ...s.notifications,
-      ],
-    },
+    patch: { xp, notifications: addNote(s.notifications, { title: celebration.title, body: celebration.body, icon: '⬆️', link: '/me' }) },
     celebration,
     levelUp: { from, to },
   };
@@ -316,765 +323,686 @@ function bumpStreak(s: Data, today: string): Data['streak'] {
   return { last: today, count: s.streak.last === yesterday ? s.streak.count + 1 : 1 };
 }
 
+function planFor(profile: Profile): Plan | null {
+  if (roleOf(profile) !== 'athlete') return null;
+  return buildPlan({
+    userId: profile.id,
+    sport: profile.sport,
+    goal: profile.goal,
+    daysPerWeek: profile.daysPerWeek,
+    experience: profile.experience,
+    start: dayKey(new Date()),
+  });
+}
+
 export const useApp = create<AppState>()(
   persist(
-    (set, get) => ({
-      ...initialData(),
-      hydrated: false,
-      celebration: null,
-      toast: null,
+    (set, get) => {
+      /** The signed-in account's profile id. */
+      const myId = () => get().profile?.id ?? '';
 
-      showToast: (text) => set({ toast: { id: Date.now(), text } }),
-      clearCelebration: () => set({ celebration: null }),
+      /** Writes a change into another account saved on this phone. */
+      const deliver = (targetId: string, mutate: (d: Data) => Partial<Data> | null) => {
+        const dir = get().directory;
+        const d = dir[targetId];
+        if (!d || targetId === myId()) return;
+        const patch = mutate(d);
+        if (!patch) return;
+        const next = { ...d, ...patch };
+        set({ directory: { ...dir, [targetId]: next } });
+        void saveAccount(targetId, next);
+      };
 
-      completeOnboarding: (profile, attrs) => {
-        const now = Date.now();
-        const plan = buildPlan({
-          userId: profile.id,
-          sport: profile.sport,
-          goal: profile.goal,
-          daysPerWeek: profile.daysPerWeek,
-          experience: profile.experience,
-          start: dayKey(new Date()),
-        });
-        set({
-          ...initialData(),
-          settings: get().settings,
-          profile,
-          attrs,
-          plan,
-          notifications: [
-            notify({
-              title: 'Welcome to Sports App! 🎉',
-              body: 'Your player card is ready. Finish today’s workout to earn your first XP.',
-              icon: '🃏',
-              link: '/train',
-            }),
-          ],
-          // The first coach to notice a new card gets in touch after a little while.
-          scheduled: [
-            schedule('request-in', 'first', 90_000, now),
-            schedule('followers', 'start', 40_000, now),
-          ],
-        });
-      },
+      const blockedBy = (targetId: string) => get().directory[targetId]?.blocked.includes(myId()) ?? false;
 
-      updateProfile: (patch) => {
-        const p = get().profile;
-        if (!p) return;
-        const next = { ...p, ...patch };
-        const planInputsChanged =
-          patch.sport !== undefined && patch.sport !== p.sport;
-        set({ profile: next });
-        if (planInputsChanged) get().regeneratePlan();
-      },
+      const myName = () => get().profile?.name ?? 'Someone';
 
-      setSettings: (patch) => set({ settings: { ...get().settings, ...patch } }),
-
-      regeneratePlan: (goal, daysPerWeek) => {
-        const s = get();
-        if (!s.profile) return;
-        const profile = { ...s.profile, goal: goal ?? s.profile.goal, daysPerWeek: daysPerWeek ?? s.profile.daysPerWeek };
-        const plan = buildPlan({
-          userId: profile.id,
-          sport: profile.sport,
-          goal: profile.goal,
-          daysPerWeek: profile.daysPerWeek,
-          experience: profile.experience,
-          start: dayKey(new Date()),
-        });
-        set({ profile, plan });
-      },
-
-      completeDrill: (drillId, date) => {
-        const s = get();
-        const d = getDrill(drillId);
-        if (!d || !s.profile) return { xp: 0, gains: {} };
-        const today = dayKey(new Date());
-        const day = date ?? today;
-        const key = `${day}|${drillId}`;
-        const already = Boolean(s.done[key]);
-        let xp = XP.drill(d.minutes, d.intensity);
-        if (already) xp = Math.round(xp / 2);
-        // Bonus for finishing every drill in a plan day.
-        const planDay = s.plan?.days.find((x) => x.date === day);
-        const done = { ...s.done, [key]: Date.now() };
-        let bonus = 0;
-        if (!already && planDay && planDay.drills.every((id) => done[`${day}|${id}`])) bonus = XP.planDayBonus;
-        const streak = bumpStreak(s, today);
-        const streakBonus = streak.count > s.streak.count ? XP.streak(streak.count) : 0;
-        const total = xp + bonus + streakBonus;
-        const before = s.attrs;
-        const attrs = applyGains(s.attrs, d.gains);
-        const gains: Partial<Attributes> = {};
-        for (const a of ATTRS) {
-          const diff = Math.round((attrs[a.key] - before[a.key]) * 100) / 100;
-          if (diff > 0) gains[a.key] = diff;
-        }
-        const { patch, celebration, levelUp } = withXp(s, total, d.name);
-        set({
-          ...patch,
-          attrs,
-          done,
-          streak,
-          workouts: [{ id: uid('w'), drillId, date: day, at: Date.now(), xp: total, minutes: d.minutes }, ...s.workouts].slice(0, 500),
-          celebration: celebration ?? s.celebration,
-        });
-        return { xp: total, gains, levelUp };
-      },
-
-      addXp: (amount, why) => {
-        const s = get();
-        const { patch, celebration } = withXp(s, amount, why);
-        set({ ...patch, celebration: celebration ?? s.celebration });
-      },
-
-      logGame: (log) => {
-        const s = get();
-        const entry: GameLog = { ...log, id: uid('gl') };
-        const amount = XP.game + (log.verified ? XP.verifiedGame : 0);
-        // Playing real games sharpens game sense and stamina.
-        const attrs = applyGains(s.attrs, { iq: 0.6, sta: 0.4 });
-        const { patch, celebration, levelUp } = withXp(s, amount, 'Your game');
-        set({
-          ...patch,
-          attrs,
-          gameLogs: [entry, ...s.gameLogs],
-          celebration: celebration ?? s.celebration,
-          scheduled: [...s.scheduled, schedule('followers', 'game', 60_000)],
-        });
-        return { xp: amount, gains: { iq: 0.6, sta: 0.4 }, levelUp };
-      },
-
-      addHighlight: (h) => {
-        const s = get();
-        const { patch, celebration } = withXp(s, XP.highlight, 'Your highlight');
-        const post: Post = {
-          id: uid('mp'),
-          authorId: ME,
-          at: Date.now(),
-          text: `New highlight: ${h.title}`,
-          sport: h.sport,
-          media: { kind: 'video', ref: h.videoKey },
-          likes: 0,
-          comments: [],
-        };
-        set({
-          ...patch,
-          highlights: [h, ...s.highlights],
-          myPosts: [post, ...s.myPosts],
-          celebration: celebration ?? s.celebration,
-          scheduled: [...s.scheduled, schedule('followers', 'highlight', 45_000), schedule('post-likes', post.id, 20_000)],
-        });
-      },
-
-      removeHighlight: (id) => {
-        const s = get();
-        const h = s.highlights.find((x) => x.id === id);
-        set({
-          highlights: s.highlights.filter((x) => x.id !== id),
-          myPosts: h ? s.myPosts.filter((p) => p.media?.ref !== h.videoKey) : s.myPosts,
-        });
-      },
-
-      createPost: (text, media) => {
-        const s = get();
-        if (!s.profile) return;
-        const post: Post = { id: uid('mp'), authorId: ME, at: Date.now(), text, sport: s.profile.sport, media, likes: 0, comments: [] };
-        const { patch, celebration } = withXp(s, XP.post, 'Your post');
-        set({
-          ...patch,
-          myPosts: [post, ...s.myPosts],
-          celebration: celebration ?? s.celebration,
-          scheduled: [...s.scheduled, schedule('post-likes', post.id, 15_000)],
-        });
-      },
-
-      deletePost: (id) => set({ myPosts: get().myPosts.filter((p) => p.id !== id) }),
-
-      toggleLike: (postId) => {
-        const liked = get().liked;
-        set({ liked: liked.includes(postId) ? liked.filter((x) => x !== postId) : [...liked, postId] });
-      },
-
-      addComment: (postId, text) => {
-        const s = get();
-        const c: Comment = { id: uid('c'), authorId: ME, text, at: Date.now() };
-        set({ comments: { ...s.comments, [postId]: [...(s.comments[postId] ?? []), c] } });
-      },
-
-      toggleFollow: (personId) => {
-        const f = get().following;
-        set({ following: f.includes(personId) ? f.filter((x) => x !== personId) : [...f, personId] });
-      },
-
-      block: (personId) => {
-        const s = get();
-        set({
-          blocked: [...new Set([...s.blocked, personId])],
-          following: s.following.filter((x) => x !== personId),
-          shortlist: s.shortlist.filter((x) => x !== personId),
-        });
-      },
-
-      apply: (opportunityId, note) => {
-        const s = get();
-        if (s.applications.some((a) => a.opportunityId === opportunityId && a.status !== 'declined')) return;
-        const app: Application = {
-          id: uid('a'),
-          opportunityId,
-          at: Date.now(),
-          status: 'sent',
-          note,
-          ratingAtApply: myRating(s),
-        };
-        const { patch, celebration } = withXp(s, XP.apply, 'Your application');
-        set({
-          ...patch,
-          applications: [app, ...s.applications],
-          celebration: celebration ?? s.celebration,
-          scheduled: [
-            ...s.scheduled,
-            schedule('app-viewed', app.id, int(Math.random, 15, 30) * 1000),
-            schedule('app-decision', app.id, int(Math.random, 60, 150) * 1000),
-          ],
-        });
-      },
-
-      withdraw: (applicationId) => {
-        const s = get();
-        set({
-          applications: s.applications.filter((a) => a.id !== applicationId),
-          scheduled: s.scheduled.filter((x) => x.ref !== applicationId),
-        });
-      },
-
-      respondRequest: (id, accept) => {
-        const s = get();
-        const req = s.requests.find((r) => r.id === id);
-        if (!req || req.status !== 'pending') return;
-        const requests = s.requests.map((r) => (r.id === id ? { ...r, status: accept ? ('accepted' as const) : ('declined' as const) } : r));
-        const chats = { ...s.chats };
-        const msg: ChatMessage = {
-          id: uid('m'),
-          from: ME,
-          text: accept ? `I'm in for the game on ${new Date(req.at).toLocaleDateString()}. See you there!` : 'Thanks for the invite, but I can’t make this one.',
-          at: Date.now(),
-        };
-        chats[req.personId] = [...(chats[req.personId] ?? []), msg];
-        set({ requests, chats, scheduled: [...s.scheduled, schedule('chat-reply', req.personId, 6000)] });
-      },
-
-      sendGameRequest: (req) => {
-        const s = get();
-        const r: GameRequest = { ...req, id: uid('gr'), direction: 'out', status: 'pending', createdAt: Date.now() };
-        set({ requests: [r, ...s.requests], scheduled: [...s.scheduled, schedule('request-reply', r.id, int(Math.random, 20, 60) * 1000)] });
-      },
-
-      markRequestLogged: (id) => set({ requests: get().requests.map((r) => (r.id === id ? { ...r, logged: true } : r)) }),
-
-      sendMessage: (personId, text) => {
+      const chatTo = (personId: string, text: string) => {
         const s = get();
         const msg: ChatMessage = { id: uid('m'), from: ME, text, at: Date.now() };
-        set({
-          chats: { ...s.chats, [personId]: [...(s.chats[personId] ?? []), msg] },
-          chatRead: { ...s.chatRead, [personId]: Date.now() },
-          scheduled: s.scheduled.some((x) => x.kind === 'chat-reply' && x.ref === personId)
-            ? s.scheduled
-            : [...s.scheduled, schedule('chat-reply', personId, int(Math.random, 4, 10) * 1000)],
-        });
-      },
+        set({ chats: { ...s.chats, [personId]: [...(s.chats[personId] ?? []), msg] }, chatRead: { ...s.chatRead, [personId]: Date.now() } });
+        if (blockedBy(personId)) return;
+        const me = myId();
+        deliver(personId, (d) => ({
+          chats: { ...d.chats, [me]: [...(d.chats[me] ?? []), { ...msg, id: uid('m'), from: me }] },
+          notifications: addNote(d.notifications, { title: myName(), body: text.slice(0, 120), icon: '💬', link: `/chat/${me}` }),
+        }));
+      };
 
-      markChatRead: (personId) => set({ chatRead: { ...get().chatRead, [personId]: Date.now() } }),
-
-      markNotificationsRead: () => set({ notifications: get().notifications.map((n) => ({ ...n, read: true })) }),
-
-      createTeam: (team) => {
-        const id = uid('mt');
-        set({ myTeams: [{ ...team, id, mine: true, updates: [] }, ...get().myTeams] });
-        return id;
-      },
-
-      updateTeam: (id, patch) => set({ myTeams: get().myTeams.map((t) => (t.id === id ? { ...t, ...patch } : t)) }),
-
-      deleteTeam: (id) => set({ myTeams: get().myTeams.filter((t) => t.id !== id) }),
-
-      postTeamUpdate: (teamId, text) => {
+      /** Which account owns something, found by a predicate over its data. */
+      const ownerOf = (pred: (d: Data) => boolean): string | null => {
         const s = get();
-        const team = s.myTeams.find((t) => t.id === teamId);
-        if (!team || !s.profile) return;
-        const update = { id: uid('tu'), text, at: Date.now() };
-        set({
-          myTeams: s.myTeams.map((t) => (t.id === teamId ? { ...t, updates: [update, ...t.updates] } : t)),
-          myPosts: [
-            { id: uid('mp'), authorId: ME, at: Date.now(), text: `📋 ${team.name}: ${text}`, sport: team.sport, likes: 0, comments: [] },
-            ...s.myPosts,
-          ],
-        });
-      },
+        if (pred(s)) return ME;
+        for (const [id, d] of Object.entries(s.directory)) if (pred(d)) return id;
+        return null;
+      };
 
-      createLeague: (league, sched) => {
-        const s = get();
-        const id = uid('ml');
-        const games: Game[] = [];
-        const ids = league.teamIds;
-        let round = 0;
-        for (let a = 0; a < ids.length; a++) {
-          for (let b = a + 1; b < ids.length; b++) {
-            games.push({
-              id: uid('mg'),
-              sport: league.sport,
-              leagueId: id,
-              homeId: round % 2 === 0 ? ids[a] : ids[b],
-              awayId: round % 2 === 0 ? ids[b] : ids[a],
-              at: sched.start + round * 3 * DAY,
-              venue: `${sched.venueCity} Community Ground`,
-              city: sched.venueCity,
-              price: sched.price,
-              vipPrice: Math.max(sched.price * 3, sched.price + 5),
-              streamed: true,
-              mine: true,
-            });
-            round++;
+      return {
+        ...initialData(),
+        hydrated: false,
+        directory: {},
+        accountsLoaded: false,
+        celebration: null,
+        toast: null,
+
+        showToast: (text) => set({ toast: { id: Date.now(), text } }),
+        clearCelebration: () => set({ celebration: null }),
+
+        completeOnboarding: (profile) => {
+          const clean: Profile = { ...profile, roles: [roleOf(profile)], sports: [profile.sport] };
+          set({
+            ...initialData(),
+            settings: { ...get().settings, claudeKey: '' },
+            profile: clean,
+            attrs: startingAttributes(),
+            plan: planFor(clean),
+            notifications: [
+              notify({
+                title: 'Welcome to Sports App! 🎉',
+                body:
+                  roleOf(clean) === 'athlete'
+                    ? 'Your card starts at 40. Get assessed by the AI or a certified referee to raise it.'
+                    : 'Your account is ready. Everything you see is created by real people on this phone.',
+                icon: '🃏',
+                link: roleOf(clean) === 'athlete' ? '/assess' : '/',
+              }),
+            ],
+          });
+        },
+
+        updateProfile: (patch) => {
+          const p = get().profile;
+          if (!p) return;
+          // Role and sport are fixed for an account. Make another account for another role or sport.
+          const rest = { ...patch };
+          delete rest.roles;
+          delete rest.sport;
+          delete rest.sports;
+          delete rest.id;
+          set({ profile: { ...p, ...rest } });
+        },
+
+        setSettings: (patch) => set({ settings: { ...get().settings, ...patch } }),
+
+        regeneratePlan: (goal, daysPerWeek) => {
+          const s = get();
+          if (!s.profile) return;
+          const profile = { ...s.profile, goal: goal ?? s.profile.goal, daysPerWeek: daysPerWeek ?? s.profile.daysPerWeek };
+          set({ profile, plan: planFor(profile) });
+        },
+
+        completeDrill: (drillId, date) => {
+          const s = get();
+          const d = getDrill(drillId);
+          if (!d || !s.profile) return { xp: 0 };
+          const today = dayKey(new Date());
+          const day = date ?? today;
+          const key = `${day}|${drillId}`;
+          const already = Boolean(s.done[key]);
+          let xp = XP.drill(d.minutes, d.intensity);
+          if (already) xp = Math.round(xp / 2);
+          const planDay = s.plan?.days.find((x) => x.date === day);
+          const done = { ...s.done, [key]: Date.now() };
+          let bonus = 0;
+          if (!already && planDay && planDay.drills.every((id) => done[`${day}|${id}`])) bonus = XP.planDayBonus;
+          const streak = bumpStreak(s, today);
+          const streakBonus = streak.count > s.streak.count ? XP.streak(streak.count) : 0;
+          const total = xp + bonus + streakBonus;
+          const { patch, celebration, levelUp } = withXp(s, total, d.name);
+          set({
+            ...patch,
+            done,
+            streak,
+            workouts: [{ id: uid('w'), drillId, date: day, at: Date.now(), xp: total, minutes: d.minutes }, ...s.workouts].slice(0, 500),
+            celebration: celebration ?? s.celebration,
+          });
+          return { xp: total, levelUp };
+        },
+
+        addXp: (amount, why) => {
+          const s = get();
+          const { patch, celebration } = withXp(s, amount, why);
+          set({ ...patch, celebration: celebration ?? s.celebration });
+        },
+
+        logGame: (log) => {
+          const s = get();
+          const entry: GameLog = { ...log, id: uid('gl') };
+          const amount = XP.game + (log.verified ? XP.verifiedGame : 0);
+          const { patch, celebration, levelUp } = withXp(s, amount, 'Your game');
+          set({ ...patch, gameLogs: [entry, ...s.gameLogs], celebration: celebration ?? s.celebration });
+          return { xp: amount, levelUp };
+        },
+
+        addHighlight: (h) => {
+          const s = get();
+          const { patch, celebration } = withXp(s, XP.highlight, 'Your highlight');
+          const post: Post = {
+            id: uid('mp'),
+            authorId: ME,
+            at: Date.now(),
+            text: `New highlight: ${h.title}`,
+            sport: h.sport,
+            media: { kind: 'video', ref: h.videoKey },
+            likes: 0,
+            comments: [],
+          };
+          set({ ...patch, highlights: [h, ...s.highlights], myPosts: [post, ...s.myPosts], celebration: celebration ?? s.celebration });
+        },
+
+        removeHighlight: (id) => {
+          const s = get();
+          const h = s.highlights.find((x) => x.id === id);
+          set({
+            highlights: s.highlights.filter((x) => x.id !== id),
+            myPosts: h ? s.myPosts.filter((p) => p.media?.ref !== h.videoKey) : s.myPosts,
+          });
+        },
+
+        createPost: (text, media) => {
+          const s = get();
+          if (!s.profile) return;
+          const post: Post = { id: uid('mp'), authorId: ME, at: Date.now(), text, sport: s.profile.sport, media, likes: 0, comments: [] };
+          const { patch, celebration } = withXp(s, XP.post, 'Your post');
+          set({ ...patch, myPosts: [post, ...s.myPosts], celebration: celebration ?? s.celebration });
+        },
+
+        deletePost: (id) => set({ myPosts: get().myPosts.filter((p) => p.id !== id) }),
+
+        toggleLike: (postId) => {
+          const liked = get().liked;
+          const adding = !liked.includes(postId);
+          set({ liked: adding ? [...liked, postId] : liked.filter((x) => x !== postId) });
+          if (!adding) return;
+          const owner = ownerOf((d) => d.myPosts.some((p) => p.id === postId));
+          if (owner && owner !== ME && !blockedBy(owner)) {
+            deliver(owner, (d) => ({ notifications: addNote(d.notifications, { title: `${myName()} liked your post`, body: '❤️', icon: '❤️', link: `/post/${postId}` }) }));
           }
-        }
-        set({
-          myLeagues: [{ ...league, id, mine: true }, ...s.myLeagues],
-          myGames: [...games, ...s.myGames],
-          myTeams: s.myTeams.map((t) => (ids.includes(t.id) ? { ...t, leagueId: id } : t)),
-        });
-        return id;
-      },
+        },
 
-      deleteLeague: (id) => {
-        const s = get();
-        set({
-          myLeagues: s.myLeagues.filter((l) => l.id !== id),
-          myGames: s.myGames.filter((g) => g.leagueId !== id),
-          myTeams: s.myTeams.map((t) => (t.leagueId === id ? { ...t, leagueId: undefined } : t)),
-        });
-      },
+        addComment: (postId, text) => {
+          const s = get();
+          const c: Comment = { id: uid('c'), authorId: ME, text, at: Date.now() };
+          set({ comments: { ...s.comments, [postId]: [...(s.comments[postId] ?? []), c] } });
+          const owner = ownerOf((d) => d.myPosts.some((p) => p.id === postId));
+          if (owner && owner !== ME && !blockedBy(owner)) {
+            deliver(owner, (d) => ({ notifications: addNote(d.notifications, { title: `${myName()} commented`, body: text.slice(0, 120), icon: '💬', link: `/post/${postId}` }) }));
+          }
+        },
 
-      createGame: (game) => {
-        const id = uid('mg');
-        set({ myGames: [{ ...game, id, mine: true }, ...get().myGames] });
-        return id;
-      },
+        toggleFollow: (personId) => {
+          const f = get().following;
+          const adding = !f.includes(personId);
+          set({ following: adding ? [...f, personId] : f.filter((x) => x !== personId) });
+          if (adding && !blockedBy(personId)) {
+            const me = myId();
+            deliver(personId, (d) => ({ notifications: addNote(d.notifications, { title: `${myName()} followed you`, body: 'Tap to see their profile.', icon: '📣', link: `/player/${me}` }) }));
+          }
+        },
 
-      recordResult: (gameId, home, away) => {
-        const s = get();
-        if (s.myGames.some((g) => g.id === gameId)) {
+        block: (personId) => {
+          const s = get();
+          set({
+            blocked: [...new Set([...s.blocked, personId])],
+            following: s.following.filter((x) => x !== personId),
+            shortlist: s.shortlist.filter((x) => x !== personId),
+          });
+        },
+
+        unblock: (personId) => set({ blocked: get().blocked.filter((x) => x !== personId) }),
+
+        apply: (opportunityId, note) => {
+          const s = get();
+          if (s.applications.some((a) => a.opportunityId === opportunityId && a.status !== 'declined')) return;
+          const owner = ownerOf((d) => d.myOpportunities.some((o) => o.id === opportunityId));
+          if (!owner || owner === ME) return;
+          const opp = s.directory[owner]?.myOpportunities.find((o) => o.id === opportunityId);
+          const app: Application = { id: uid('a'), opportunityId, at: Date.now(), status: 'sent', note, ratingAtApply: myRating(s) };
+          const { patch, celebration } = withXp(s, XP.apply, 'Your application');
+          set({ ...patch, applications: [app, ...s.applications], celebration: celebration ?? s.celebration });
+          if (!blockedBy(owner)) {
+            deliver(owner, (d) => ({
+              notifications: addNote(d.notifications, { title: 'New applicant 🃏', body: `${myName()} applied to “${opp?.title ?? 'your opportunity'}”.`, icon: '🃏', link: `/opportunity/${opportunityId}` }),
+            }));
+          }
+        },
+
+        withdraw: (applicationId) => set({ applications: get().applications.filter((a) => a.id !== applicationId) }),
+
+        decideApplication: (athleteId, opportunityId, accept) => {
+          const s = get();
+          const opp = s.myOpportunities.find((o) => o.id === opportunityId);
+          if (!opp) return;
+          const status = accept ? ('accepted' as const) : ('declined' as const);
+          const joinsTeam = accept && Boolean(opp.teamId) && (opp.kind === 'club' || opp.kind === 'tryout');
+          deliver(athleteId, (d) => {
+            const app = d.applications.find((a) => a.opportunityId === opportunityId && a.status !== 'declined');
+            if (!app) return null;
+            return {
+              applications: d.applications.map((a) => (a.id === app.id ? { ...a, status } : a)),
+              joinedTeams: joinsTeam && opp.teamId && !d.joinedTeams.includes(opp.teamId) ? [opp.teamId, ...d.joinedTeams] : d.joinedTeams,
+              notifications: addNote(d.notifications, {
+                title: accept ? (opp.kind === 'club' ? `You joined ${opp.org}! 🎉` : 'Application accepted! 🎉') : 'Application update',
+                body: accept ? opp.title : `${opp.org}: not this time.`,
+                icon: accept ? '✅' : '📩',
+                link: `/opportunity/${opportunityId}`,
+              }),
+            };
+          });
+          if (joinsTeam) {
+            set({
+              myTeams: get().myTeams.map((t) => (t.id === opp.teamId && !t.roster.includes(athleteId) ? { ...t, roster: [...t.roster, athleteId] } : t)),
+            });
+          }
+          chatTo(
+            athleteId,
+            accept
+              ? `You're accepted for “${opp.title}” (${opp.org}) on ${new Date(opp.at).toLocaleDateString()}. Welcome!`
+              : `Thanks for applying to “${opp.title}”. We can't take you this time. Keep improving and apply again.`,
+          );
+        },
+
+        respondRequest: (id, accept) => {
+          const s = get();
+          const req = s.requests.find((r) => r.id === id);
+          if (!req || req.status !== 'pending' || req.direction !== 'in') return;
+          const status = accept ? ('accepted' as const) : ('declined' as const);
+          set({ requests: s.requests.map((r) => (r.id === id ? { ...r, status } : r)) });
+          deliver(req.personId, (d) => ({
+            requests: d.requests.map((r) => (r.id === id ? { ...r, status } : r)),
+            notifications: addNote(d.notifications, {
+              title: accept ? 'Game request accepted 🤝' : 'Game request declined',
+              body: `${myName()} replied about ${req.teamName}.`,
+              icon: accept ? '🤝' : '📩',
+              link: '/play?tab=requests',
+            }),
+          }));
+          chatTo(req.personId, accept ? `I'm in for the game on ${new Date(req.at).toLocaleDateString()}. See you there!` : 'Thanks for the invite, but I can’t make this one.');
+        },
+
+        sendGameRequest: (req) => {
+          const s = get();
+          const r: GameRequest = { ...req, id: uid('gr'), direction: 'out', status: 'pending', createdAt: Date.now() };
+          set({ requests: [r, ...s.requests] });
+          if (blockedBy(req.personId)) return;
+          const me = myId();
+          deliver(req.personId, (d) => ({
+            requests: [{ ...r, direction: 'in', personId: me }, ...d.requests],
+            notifications: addNote(d.notifications, { title: 'New game request 📬', body: `${myName()} (${req.teamName}) wants you to play.`, icon: '📬', link: '/play?tab=requests' }),
+          }));
+        },
+
+        markRequestLogged: (id) => set({ requests: get().requests.map((r) => (r.id === id ? { ...r, logged: true } : r)) }),
+
+        sendMessage: (personId, text) => chatTo(personId, text),
+
+        markChatRead: (personId) => set({ chatRead: { ...get().chatRead, [personId]: Date.now() } }),
+
+        markNotificationsRead: () => set({ notifications: get().notifications.map((n) => ({ ...n, read: true })) }),
+
+        createTeam: (team) => {
+          const id = uid('mt');
+          set({ myTeams: [{ ...team, id, mine: true, updates: [] }, ...get().myTeams] });
+          return id;
+        },
+
+        updateTeam: (id, patch) => set({ myTeams: get().myTeams.map((t) => (t.id === id ? { ...t, ...patch } : t)) }),
+
+        deleteTeam: (id) => set({ myTeams: get().myTeams.filter((t) => t.id !== id) }),
+
+        leaveTeam: (id) => {
+          const s = get();
+          set({ joinedTeams: s.joinedTeams.filter((x) => x !== id) });
+          const me = myId();
+          const owner = ownerOf((d) => d.myTeams.some((t) => t.id === id));
+          if (!owner || owner === ME) return;
+          deliver(owner, (d) => ({
+            myTeams: d.myTeams.map((t) => (t.id === id ? { ...t, roster: t.roster.filter((x) => x !== me), lineup: t.lineup.map((x) => (x === me ? null : x)) } : t)),
+            notifications: addNote(d.notifications, { title: 'A player left your team', body: `${myName()} left.`, icon: '👋', link: `/team/${id}` }),
+          }));
+        },
+
+        postTeamUpdate: (teamId, text) => {
+          const s = get();
+          const team = s.myTeams.find((t) => t.id === teamId);
+          if (!team || !s.profile) return;
+          const update = { id: uid('tu'), text, at: Date.now() };
+          set({
+            myTeams: s.myTeams.map((t) => (t.id === teamId ? { ...t, updates: [update, ...t.updates] } : t)),
+            myPosts: [{ id: uid('mp'), authorId: ME, at: Date.now(), text: `📋 ${team.name}: ${text}`, sport: team.sport, likes: 0, comments: [] }, ...s.myPosts],
+          });
+          for (const pid of team.roster) {
+            if (pid === ME) continue;
+            deliver(pid, (d) => ({ notifications: addNote(d.notifications, { title: team.name, body: text.slice(0, 120), icon: '📋', link: `/team/${teamId}` }) }));
+          }
+        },
+
+        createLeague: (league, sched) => {
+          const s = get();
+          const id = uid('ml');
+          const games: Game[] = [];
+          const ids = league.teamIds;
+          let round = 0;
+          for (let a = 0; a < ids.length; a++) {
+            for (let b = a + 1; b < ids.length; b++) {
+              games.push({
+                id: uid('mg'),
+                sport: league.sport,
+                leagueId: id,
+                homeId: round % 2 === 0 ? ids[a] : ids[b],
+                awayId: round % 2 === 0 ? ids[b] : ids[a],
+                at: sched.start + round * 3 * DAY,
+                venue: `${sched.venueCity} Community Ground`,
+                city: sched.venueCity,
+                price: sched.price,
+                vipPrice: Math.max(sched.price * 3, sched.price + 5),
+                streamed: true,
+                mine: true,
+              });
+              round++;
+            }
+          }
+          set({
+            myLeagues: [{ ...league, id, mine: true }, ...s.myLeagues],
+            myGames: [...games, ...s.myGames],
+            myTeams: s.myTeams.map((t) => (ids.includes(t.id) ? { ...t, leagueId: id } : t)),
+          });
+          return id;
+        },
+
+        deleteLeague: (id) => {
+          const s = get();
+          set({
+            myLeagues: s.myLeagues.filter((l) => l.id !== id),
+            myGames: s.myGames.filter((g) => g.leagueId !== id),
+            myTeams: s.myTeams.map((t) => (t.leagueId === id ? { ...t, leagueId: undefined } : t)),
+          });
+        },
+
+        createGame: (game) => {
+          const id = uid('mg');
+          set({ myGames: [{ ...game, id, mine: true }, ...get().myGames] });
+          return id;
+        },
+
+        recordResult: (gameId, home, away) => {
+          const s = get();
+          if (!s.myGames.some((g) => g.id === gameId)) return;
           set({ myGames: s.myGames.map((g) => (g.id === gameId ? { ...g, homeScore: home, awayScore: away } : g)) });
-        } else {
-          set({ results: { ...s.results, [gameId]: [home, away] } });
-        }
-      },
+        },
 
-      createOpportunity: (opp) => {
-        const id = uid('mo');
-        const s = get();
-        set({
-          myOpportunities: [{ ...opp, id, mine: true, coachId: ME }, ...s.myOpportunities],
-          applicants: { ...s.applicants, [id]: [] },
-          scheduled: [
-            ...s.scheduled,
-            schedule('applicant', id, 25_000),
-            schedule('applicant', id, 70_000),
-            schedule('applicant', id, 140_000),
-          ],
-        });
-        return id;
-      },
+        createOpportunity: (opp) => {
+          const id = uid('mo');
+          set({ myOpportunities: [{ ...opp, id, mine: true, coachId: ME }, ...get().myOpportunities] });
+          return id;
+        },
 
-      toggleShortlist: (personId) => {
-        const l = get().shortlist;
-        set({ shortlist: l.includes(personId) ? l.filter((x) => x !== personId) : [...l, personId] });
-      },
+        deleteOpportunity: (id) => set({ myOpportunities: get().myOpportunities.filter((o) => o.id !== id) }),
 
-      buyTickets: (t) => {
-        const id = uid('tk');
-        const code = 'SA-' + Math.random().toString(36).slice(2, 8).toUpperCase() + '-' + Date.now().toString(36).slice(-4).toUpperCase();
-        const s = get();
-        set({
-          tickets: [{ ...t, id, boughtAt: Date.now(), code }, ...s.tickets],
-          notifications: [
-            notify({ title: 'Tickets booked 🎟️', body: `${t.qty} × ${t.tier} for ${t.title}`, icon: '🎟️', link: '/tickets?tab=mine' }),
-            ...s.notifications,
-          ],
-        });
-        return id;
-      },
+        toggleShortlist: (personId) => {
+          const l = get().shortlist;
+          set({ shortlist: l.includes(personId) ? l.filter((x) => x !== personId) : [...l, personId] });
+        },
 
-      addToCart: (productId, qty, size) => {
-        const cart = get().cart.slice();
-        const i = cart.findIndex((c) => c.productId === productId && c.size === size);
-        if (i >= 0) cart[i] = { ...cart[i], qty: cart[i].qty + qty };
-        else cart.push({ productId, qty, size });
-        set({ cart });
-      },
+        buyTickets: (t) => {
+          const id = uid('tk');
+          const code = 'SA-' + Math.random().toString(36).slice(2, 8).toUpperCase() + '-' + Date.now().toString(36).slice(-4).toUpperCase();
+          const s = get();
+          set({
+            tickets: [{ ...t, id, boughtAt: Date.now(), code }, ...s.tickets],
+            notifications: addNote(s.notifications, { title: 'Tickets booked 🎟️', body: `${t.qty} × ${t.tier} for ${t.title}`, icon: '🎟️', link: '/tickets?tab=mine' }),
+          });
+          const owner = ownerOf((d) => d.myGames.some((g) => g.id === t.gameId));
+          if (owner && owner !== ME) {
+            deliver(owner, (d) => ({ notifications: addNote(d.notifications, { title: 'Tickets sold 🎟️', body: `${myName()} booked ${t.qty} × ${t.tier} for ${t.title}.`, icon: '🎟️', link: `/game/${t.gameId}` }) }));
+          }
+          return id;
+        },
 
-      setCartQty: (index, qty) => {
-        const cart = get().cart.slice();
-        if (qty <= 0) cart.splice(index, 1);
-        else cart[index] = { ...cart[index], qty };
-        set({ cart });
-      },
+        addToCart: (productId, qty, size) => {
+          const cart = get().cart.slice();
+          const i = cart.findIndex((c) => c.productId === productId && c.size === size);
+          if (i >= 0) cart[i] = { ...cart[i], qty: cart[i].qty + qty };
+          else cart.push({ productId, qty, size });
+          set({ cart });
+        },
 
-      checkout: (payment, products) => {
-        const s = get();
-        if (!s.cart.length) return null;
-        const items = s.cart
-          .map((c) => {
-            const p = products.find((x) => x.id === c.productId);
-            return p ? { productId: p.id, name: p.name, qty: c.qty, price: p.price, size: c.size } : null;
-          })
-          .filter((x): x is NonNullable<typeof x> => x !== null);
-        const subtotal = items.reduce((sum, i) => sum + i.qty * i.price, 0);
-        const order: Order = {
-          id: uid('or'),
-          at: Date.now(),
-          items,
-          total: subtotal,
-          fee: Math.round(subtotal * MERCH_FEE * 100) / 100,
-          payment,
-          status: 'paid',
-        };
-        set({
-          orders: [order, ...s.orders],
-          cart: [],
-          notifications: [notify({ title: 'Order placed 🛍️', body: `${items.length} item(s), $${subtotal.toFixed(2)}`, icon: '🛍️', link: '/store?tab=orders' }), ...s.notifications],
-        });
-        return order.id;
-      },
+        setCartQty: (index, qty) => {
+          const cart = get().cart.slice();
+          if (qty <= 0) cart.splice(index, 1);
+          else cart[index] = { ...cart[index], qty };
+          set({ cart });
+        },
 
-      openStore: (name, colors) => {
-        const s = get();
-        if (!s.profile) return;
-        const store: Store = { id: 'st-me', name, kind: 'player', ownerId: ME, sport: s.profile.sport, colors, mine: true };
-        set({ myStore: store, scheduled: [...s.scheduled, schedule('store-sale', 'st-me', 120_000)] });
-      },
+        checkout: (payment, products) => {
+          const s = get();
+          if (!s.cart.length) return null;
+          const items = s.cart
+            .map((c) => {
+              const p = products.find((x) => x.id === c.productId);
+              return p ? { productId: p.id, name: p.name, qty: c.qty, price: p.price, size: c.size } : null;
+            })
+            .filter((x): x is NonNullable<typeof x> => x !== null);
+          if (!items.length) return null;
+          const subtotal = items.reduce((sum, i) => sum + i.qty * i.price, 0);
+          const order: Order = { id: uid('or'), at: Date.now(), items, total: subtotal, fee: Math.round(subtotal * MERCH_FEE * 100) / 100, payment, status: 'paid' };
+          set({
+            orders: [order, ...s.orders],
+            cart: [],
+            notifications: addNote(s.notifications, { title: 'Order placed 🛍️', body: `${items.length} item(s), $${subtotal.toFixed(2)}`, icon: '🛍️', link: '/store?tab=orders' }),
+          });
+          // Each seller on this phone gets the sale and their stock goes down.
+          for (const item of items) {
+            const owner = ownerOf((d) => d.myProducts.some((p) => p.id === item.productId));
+            if (!owner || owner === ME) continue;
+            const total = item.price * item.qty;
+            const sale: Order = { id: uid('or'), at: Date.now(), items: [item], total, fee: Math.round(total * MERCH_FEE * 100) / 100, payment, status: 'paid', sale: true, buyer: myName() };
+            deliver(owner, (d) => ({
+              orders: [sale, ...d.orders],
+              myProducts: d.myProducts.map((p) => (p.id === item.productId ? { ...p, stock: Math.max(0, p.stock - item.qty) } : p)),
+              notifications: addNote(d.notifications, { title: 'You made a sale! 💸', body: `${myName()} bought ${item.qty} × ${item.name}.`, icon: '💸', link: '/my-store' }),
+            }));
+          }
+          return order.id;
+        },
 
-      addProduct: (p) => {
-        const s = get();
-        if (!s.myStore) return;
-        set({ myProducts: [{ ...p, id: uid('pr'), storeId: s.myStore.id }, ...s.myProducts] });
-      },
+        openStore: (name, colors) => {
+          const s = get();
+          if (!s.profile) return;
+          const r = roleOf(s.profile);
+          const store: Store = { id: `st-${s.profile.id}`, name, kind: r === 'athlete' ? 'player' : r === 'league' ? 'league' : 'team', ownerId: ME, sport: s.profile.sport, colors, mine: true };
+          set({ myStore: store });
+        },
 
-      removeProduct: (id) => set({ myProducts: get().myProducts.filter((p) => p.id !== id) }),
+        addProduct: (p) => {
+          const s = get();
+          if (!s.myStore) return;
+          set({ myProducts: [{ ...p, id: uid('pr'), storeId: s.myStore.id }, ...s.myProducts] });
+        },
 
-      applySponsor: (sponsorId, value) => {
-        const s = get();
-        if (s.deals.some((d) => d.sponsorId === sponsorId && d.status !== 'declined')) return;
-        const deal: SponsorDeal = { id: uid('d'), sponsorId, status: 'applied', at: Date.now(), value };
-        set({ deals: [deal, ...s.deals], scheduled: [...s.scheduled, schedule('deal-decision', deal.id, int(Math.random, 40, 90) * 1000)] });
-      },
+        removeProduct: (id) => set({ myProducts: get().myProducts.filter((p) => p.id !== id) }),
 
-      createFormat: (f) => {
-        const id = uid('cf');
-        set({ formats: [{ ...f, id, createdAt: Date.now() }, ...get().formats] });
-        return id;
-      },
+        createFormat: (f) => {
+          const id = uid('cf');
+          set({ formats: [{ ...f, id, createdAt: Date.now() }, ...get().formats] });
+          return id;
+        },
 
-      deleteFormat: (id) => set({ formats: get().formats.filter((f) => f.id !== id) }),
+        deleteFormat: (id) => set({ formats: get().formats.filter((f) => f.id !== id) }),
 
-      markLesson: (sport, index) => {
-        const s = get();
-        const list = s.lessonsDone[sport] ?? [];
-        if (list.includes(index)) return;
-        set({ lessonsDone: { ...s.lessonsDone, [sport]: [...list, index] } });
-      },
+        markLesson: (sport, index) => {
+          const s = get();
+          const list = s.lessonsDone[sport] ?? [];
+          if (list.includes(index)) return;
+          set({ lessonsDone: { ...s.lessonsDone, [sport]: [...list, index] } });
+        },
 
-      finishQuiz: (sport, correct, total) => {
-        const s = get();
-        const score = total ? correct / total : 0;
-        if (score < PASS_MARK) return false;
-        const existing = s.certificates.find((c) => c.sport === sport);
-        const cert: Certificate = {
-          sport,
-          level: 1,
-          score: Math.round(score * 100),
-          at: Date.now(),
-          code: `REF-${sport.slice(0, 3).toUpperCase()}-${Date.now().toString(36).toUpperCase().slice(-6)}`,
-        };
-        const certificates = existing
-          ? s.certificates.map((c) => (c.sport === sport ? { ...c, score: Math.max(c.score, cert.score) } : c))
-          : [...s.certificates, cert];
-        const { patch } = existing ? { patch: {} as Partial<Data> } : withXp(s, XP.quizPass, 'Your referee certificate');
-        const roles = s.profile && !s.profile.roles.includes('referee') ? [...s.profile.roles, 'referee' as const] : s.profile?.roles;
-        set({
-          ...patch,
-          certificates,
-          profile: s.profile && roles ? { ...s.profile, roles } : s.profile,
-          celebration: existing
-            ? s.celebration
-            : {
-                kind: 'cert',
-                title: 'Certified referee! 🟨',
-                body: `You passed the ${SPORT_BY_ID[sport].name} Level 1 referee course with ${cert.score}%. Online officiating is now open to you.`,
-              },
-          notifications: existing
-            ? s.notifications
-            : [
-                notify({ title: 'Referee certificate earned', body: `${SPORT_BY_ID[sport].name} Level 1 · ${course(sport).rulebook}`, icon: '🟨', link: '/referee' }),
-                ...((patch.notifications as Notification[] | undefined) ?? s.notifications),
-              ],
-        });
-        return true;
-      },
+        finishQuiz: (sport, correct, total) => {
+          const s = get();
+          const score = total ? correct / total : 0;
+          if (score < PASS_MARK) return false;
+          const existing = s.certificates.find((c) => c.sport === sport);
+          const cert: Certificate = {
+            sport,
+            level: 1,
+            score: Math.round(score * 100),
+            at: Date.now(),
+            code: `REF-${sport.slice(0, 3).toUpperCase()}-${Date.now().toString(36).toUpperCase().slice(-6)}`,
+          };
+          const certificates = existing
+            ? s.certificates.map((c) => (c.sport === sport ? { ...c, score: Math.max(c.score, cert.score) } : c))
+            : [...s.certificates, cert];
+          const { patch } = existing ? { patch: {} as Partial<Data> } : withXp(s, XP.quizPass, 'Your referee certificate');
+          set({
+            ...patch,
+            certificates,
+            celebration: existing
+              ? s.celebration
+              : { kind: 'cert', title: 'Certified referee! 🟨', body: `You passed the ${SPORT_BY_ID[sport].name} referee exam with ${cert.score}%. You can now officiate, rate players and download your certificate.`, link: `/referee/${sport}` },
+            notifications: existing
+              ? s.notifications
+              : addNote((patch.notifications as Notification[] | undefined) ?? s.notifications, {
+                  title: 'Referee certificate earned',
+                  body: `${SPORT_BY_ID[sport].name} · ${course(sport).rulebook}`,
+                  icon: '🟨',
+                  link: '/referee',
+                }),
+          });
+          return true;
+        },
 
-      refCall: (key, correct) => {
-        const s = get();
-        const refCalls = {
-          total: s.refCalls.total + 1,
-          correct: s.refCalls.correct + (correct ? 1 : 0),
-          seen: s.refCalls.seen.includes(key) ? s.refCalls.seen : [...s.refCalls.seen, key],
-        };
-        if (correct && !s.refCalls.seen.includes(key)) {
-          const { patch, celebration } = withXp(s, XP.refCall, 'Your officiating');
-          set({ ...patch, refCalls, celebration: celebration ?? s.celebration });
-        } else set({ refCalls });
-      },
+        refCall: (key, correct) => {
+          const s = get();
+          const refCalls = {
+            total: s.refCalls.total + 1,
+            correct: s.refCalls.correct + (correct ? 1 : 0),
+            seen: s.refCalls.seen.includes(key) ? s.refCalls.seen : [...s.refCalls.seen, key],
+          };
+          if (correct && !s.refCalls.seen.includes(key)) {
+            const { patch, celebration } = withXp(s, XP.refCall, 'Your officiating');
+            set({ ...patch, refCalls, celebration: celebration ?? s.celebration });
+          } else set({ refCalls });
+        },
 
-      addCoachMessage: (role, text) => set({ coachChat: [...get().coachChat, { role, text, at: Date.now() }].slice(-60) }),
-      clearCoachChat: () => set({ coachChat: [] }),
+        saveAssessment: ({ source, proposed, note }) => {
+          const s = get();
+          if (!s.profile || roleOf(s.profile) !== 'athlete') return null;
+          if (nextSelfAssessment(s) > Date.now()) return null;
+          const before = s.attrs;
+          const after = capChange(before, proposed);
+          const a: Assessment = { id: uid('as'), at: Date.now(), source, sport: s.profile.sport, before, after, note };
+          const from = overall(before, s.profile.sport);
+          const to = overall(after, s.profile.sport);
+          set({
+            attrs: after,
+            assessments: [a, ...s.assessments].slice(0, 100),
+            celebration: to > from ? { kind: 'rating', title: `Rated ${to}! 📈`, body: `Up from ${from}. ${changeSummary(before, after)}` } : s.celebration,
+            notifications: addNote(s.notifications, { title: `New rating: ${to}`, body: changeSummary(before, after), icon: '📈', link: '/me' }),
+          });
+          return a;
+        },
 
-      tick: (now = Date.now()) => {
-        const s = get();
-        if (!s.profile) return;
-        const due = s.scheduled.filter((x) => x.due <= now);
-        if (!due.length) return;
-        let state: Data = { ...s };
-        const later: Scheduled[] = s.scheduled.filter((x) => x.due > now);
-        for (const item of due) {
-          const res = runScheduled(state, item, now);
-          state = { ...state, ...res.patch };
-          later.push(...res.next);
-        }
-        set({ ...state, scheduled: later });
-      },
+        rateAthlete: (athleteId, proposed, note) => {
+          const s = get();
+          if (!s.profile || roleOf(s.profile) !== 'referee') return 'Only referee accounts can rate players.';
+          const target = s.directory[athleteId];
+          if (!target?.profile || roleOf(target.profile) !== 'athlete') return 'That player is not an athlete account on this phone.';
+          if (target.profile.sport !== s.profile.sport) return `You referee ${SPORT_BY_ID[s.profile.sport].name}. This player plays ${SPORT_BY_ID[target.profile.sport].name}.`;
+          const sport = s.profile.sport;
+          if (!s.certificates.some((c) => c.sport === sport)) return 'Pass the referee exam for your sport first.';
+          const last = s.ratingsGiven.find((r) => r.personId === athleteId);
+          if (last && Date.now() - last.at < REF_COOLDOWN) return 'You already rated this player in the last 24 hours.';
+          const me = myId();
+          const name = s.profile.name;
+          deliver(athleteId, (d) => {
+            const before = d.attrs;
+            const after = capChange(before, proposed);
+            const a: Assessment = { id: uid('as'), at: Date.now(), source: 'referee', by: me, byName: name, sport, before, after, note };
+            return {
+              attrs: after,
+              assessments: [a, ...d.assessments].slice(0, 100),
+              notifications: addNote(d.notifications, { title: `Referee ${name} rated you`, body: `${changeSummary(before, after)}${note ? ` · “${note.slice(0, 80)}”` : ''}`, icon: '🟨', link: '/me' }),
+            };
+          });
+          set({ ratingsGiven: [{ personId: athleteId, at: Date.now() }, ...s.ratingsGiven.filter((r) => r.personId !== athleteId)].slice(0, 300) });
+          return null;
+        },
 
-      reset: () => set({ ...initialData(), celebration: null }),
-    }),
+        addCoachMessage: (role, text) => set({ coachChat: [...get().coachChat, { role, text, at: Date.now() }].slice(-60) }),
+        clearCoachChat: () => set({ coachChat: [] }),
+
+        loadDirectory: async () => {
+          const all = await loadAccounts<Partial<Data>>();
+          const active = get().profile?.id;
+          const directory: Record<string, Data> = {};
+          for (const [id, d] of Object.entries(all)) {
+            if (id === active || !d?.profile) continue;
+            directory[id] = normalizeData(d);
+          }
+          set({ directory, accountsLoaded: true });
+        },
+
+        logout: () => {
+          const s = get();
+          if (!s.profile) return;
+          const current = dataOf(s);
+          void saveAccount(s.profile.id, current);
+          set({
+            ...initialData(),
+            settings: { ...s.settings, claudeKey: '' },
+            directory: { ...s.directory, [s.profile.id]: current },
+            celebration: null,
+          });
+        },
+
+        switchAccount: (id) => {
+          const s = get();
+          const target = s.directory[id];
+          if (!target?.profile) return;
+          const directory = { ...s.directory };
+          delete directory[id];
+          if (s.profile) {
+            const current = dataOf(s);
+            directory[s.profile.id] = current;
+            void saveAccount(s.profile.id, current);
+          }
+          set({ ...normalizeData(target), directory, celebration: null });
+        },
+
+        deleteAccount: async (id) => {
+          const s = get();
+          const data = s.profile?.id === id ? dataOf(s) : s.directory[id];
+          if (!data) return;
+          await Promise.all(data.highlights.map((h) => deleteMedia(h.videoKey)));
+          await removeAccount(id);
+          const directory = { ...get().directory };
+          delete directory[id];
+          if (get().profile?.id === id) set({ ...initialData(), settings: { ...s.settings, claudeKey: '' }, directory, celebration: null });
+          else set({ directory });
+        },
+
+        reset: () => set({ ...initialData(), directory: {}, celebration: null }),
+      };
+    },
     {
       name: 'sports-app',
-      version: 1,
+      version: 2,
       storage: idbStorage<Data>(),
-      partialize: (s) => {
-        const out = {} as Record<string, unknown>;
-        for (const k of Object.keys(initialData()) as (keyof Data)[]) out[k] = s[k];
-        return out as unknown as Data;
-      },
+      partialize: (s) => dataOf(s),
+      // Version 1 came with a sample community. Start clean.
+      migrate: (persisted, version) => (version < 2 ? initialData() : normalizeData(persisted as Partial<Data>)) as AppState,
       onRehydrateStorage: () => () => {
         useApp.setState({ hydrated: true });
+        void useApp.getState().loadDirectory();
       },
     },
   ),
 );
 
-/** Runs one scheduled event from the sample community. Pure: returns the changes. */
-export function runScheduled(s: Data, item: Scheduled, now: number): { patch: Partial<Data>; next: Scheduled[] } {
-  const profile = s.profile!;
-  const world = getWorld(profile.country, now);
-  const r = rng(hash(item.id));
-  const notes: Notification[] = [];
-  const next: Scheduled[] = [];
-  let patch: Partial<Data> = {};
-  const opps = [...world.opportunities, ...s.myOpportunities];
-
-  switch (item.kind) {
-    case 'app-viewed': {
-      const app = s.applications.find((a) => a.id === item.ref);
-      if (!app || app.status !== 'sent') break;
-      const opp = opps.find((o) => o.id === app.opportunityId);
-      patch.applications = s.applications.map((a) => (a.id === app.id ? { ...a, status: 'viewed' as const } : a));
-      if (opp) notes.push(notify({ title: 'Your card was viewed 👀', body: `${opp.org} opened your application for “${opp.title}”.`, icon: '👀', link: `/opportunity/${opp.id}` }, now));
-      break;
-    }
-    case 'app-decision': {
-      const app = s.applications.find((a) => a.id === item.ref);
-      if (!app || app.status === 'accepted' || app.status === 'declined') break;
-      const opp = opps.find((o) => o.id === app.opportunityId);
-      if (!opp) break;
-      const age = ageFrom(profile.birthDate);
-      const ageOk = age >= opp.ageMin && age <= opp.ageMax;
-      const sportOk = opp.sport === profile.sport || profile.sports.includes(opp.sport);
-      const posOk = !opp.positions.length || opp.positions.includes(profile.position) || r() < 0.5;
-      const ratingOk = app.ratingAtApply >= opp.minRating - 2;
-      const accepted = ageOk && sportOk && posOk && ratingOk;
-      patch.applications = s.applications.map((a) => (a.id === app.id ? { ...a, status: accepted ? ('accepted' as const) : ('declined' as const) } : a));
-      const coachId = opp.coachId;
-      const coachMsg: ChatMessage = {
-        id: uid('m'),
-        from: coachId,
-        at: now,
-        text: accepted
-          ? opp.kind === 'club'
-            ? `Welcome to ${opp.org}! We loved your card. Training details are in the team page.`
-            : opp.kind === 'game'
-              ? `You're in for the game. Be there 45 minutes before kick-off.`
-              : `Great card! You're invited to ${opp.title} on ${new Date(opp.at).toLocaleDateString()}. Bring your best.`
-          : !ageOk
-            ? `Thanks for applying. This one is for ages ${opp.ageMin}–${opp.ageMax}, so we can’t take you this time.`
-            : !ratingOk
-              ? `Thanks for applying! We’re looking for players rated ${opp.minRating}+. Keep training and apply again soon.`
-              : `Thanks for applying. We’ve filled the spots for this one, but keep posting highlights!`,
-      };
-      if (coachId !== ME) patch.chats = { ...s.chats, [coachId]: [...(s.chats[coachId] ?? []), coachMsg] };
-      notes.push(
-        notify(
-          accepted
-            ? { title: opp.kind === 'club' ? `You joined ${opp.org}! 🎉` : 'Application accepted! 🎉', body: opp.title, icon: '✅', link: `/opportunity/${opp.id}` }
-            : { title: 'Application update', body: `${opp.org}: not this time. See their message.`, icon: '📩', link: `/chat/${coachId}` },
-          now,
-        ),
-      );
-      if (accepted && opp.teamId && (opp.kind === 'club' || opp.kind === 'tryout') && !s.joinedTeams.includes(opp.teamId)) {
-        patch.joinedTeams = [opp.teamId, ...s.joinedTeams];
-      }
-      if (accepted) patch.followers = s.followers + int(r, 5, 25);
-      break;
-    }
-    case 'request-in': {
-      const coaches = world.people.filter((p) => p.roles.includes('coach') && p.sport === profile.sport && !s.blocked.includes(p.id));
-      if (!coaches.length) break;
-      const coach = pick(r, coaches);
-      const team = world.teams.find((t) => t.coachId === coach.id && t.sport === profile.sport) ?? world.teams.find((t) => t.sport === profile.sport)!;
-      const at = now + int(r, 2, 9) * DAY;
-      const atDate = new Date(at);
-      atDate.setHours(int(r, 9, 18), 0, 0, 0);
-      const req: GameRequest = {
-        id: uid('gr'),
-        direction: 'in',
-        personId: coach.id,
-        teamName: team.name,
-        sport: profile.sport,
-        at: atDate.getTime(),
-        venue: `${team.city} ${pick(r, ['Arena', 'Park', 'Sports Centre'])}`,
-        city: team.city,
-        message: `Hi ${profile.name.split(' ')[0]}, I saw your card. We need a ${profile.position} for our game. Want to play for ${team.name}?`,
-        status: 'pending',
-        createdAt: now,
-      };
-      patch.requests = [req, ...s.requests];
-      notes.push(notify({ title: 'New game request 📬', body: `${coach.name} (${team.name}) wants you to play.`, icon: '📬', link: '/play?tab=requests' }, now));
-      // Another coach gets in touch later.
-      next.push({ id: uid('s'), kind: 'request-in', ref: 'repeat', due: now + int(r, 6, 14) * HOUR });
-      break;
-    }
-    case 'request-reply': {
-      const req = s.requests.find((x) => x.id === item.ref);
-      if (!req || req.status !== 'pending') break;
-      const person = world.people.find((p) => p.id === req.personId);
-      const yes = r() < 0.75;
-      patch.requests = s.requests.map((x) => (x.id === req.id ? { ...x, status: yes ? ('accepted' as const) : ('declined' as const) } : x));
-      const msg: ChatMessage = {
-        id: uid('m'),
-        from: req.personId,
-        at: now,
-        text: yes ? `Count me in for ${req.teamName}! I'll be at ${req.venue}.` : `Thanks coach, I can't make that date. Keep me in mind for the next one!`,
-      };
-      patch.chats = { ...s.chats, [req.personId]: [...(s.chats[req.personId] ?? []), msg] };
-      notes.push(notify({ title: yes ? 'Game request accepted' : 'Game request declined', body: `${person?.name ?? 'The player'} replied to your request.`, icon: yes ? '🤝' : '📩', link: `/chat/${req.personId}` }, now));
-      break;
-    }
-    case 'chat-reply': {
-      const personId = item.ref;
-      if (s.blocked.includes(personId)) break;
-      const person = world.people.find((p) => p.id === personId);
-      if (!person) break;
-      const thread = s.chats[personId] ?? [];
-      const last = [...thread].reverse().find((m) => m.from === ME);
-      if (!last) break;
-      const text = replyFor(person, profile, last.text, r);
-      const msg: ChatMessage = { id: uid('m'), from: personId, text, at: now };
-      patch.chats = { ...s.chats, [personId]: [...thread, msg] };
-      notes.push(notify({ title: person.name, body: text, icon: '💬', link: `/chat/${personId}` }, now));
-      break;
-    }
-    case 'deal-decision': {
-      const deal = s.deals.find((d) => d.id === item.ref);
-      if (!deal || deal.status !== 'applied') break;
-      const sponsor = world.sponsors.find((x) => x.id === deal.sponsorId);
-      if (!sponsor) break;
-      const level = levelFromXp(s.xp);
-      const ok = level >= sponsor.minLevel && s.followers >= sponsor.minFollowers && (sponsor.sport === 'all' || sponsor.sport === profile.sport);
-      patch.deals = s.deals.map((d) => (d.id === deal.id ? { ...d, status: ok ? ('active' as const) : ('declined' as const) } : d));
-      notes.push(
-        notify(
-          ok
-            ? { title: `${sponsor.brand} signed you! 🤝`, body: `$${sponsor.value}/month. Check the deal for what they need from you.`, icon: '💰', link: '/sponsors' }
-            : { title: `${sponsor.brand} replied`, body: `They need level ${sponsor.minLevel} and ${sponsor.minFollowers} followers. Keep growing!`, icon: '📩', link: '/sponsors' },
-          now,
-        ),
-      );
-      break;
-    }
-    case 'applicant': {
-      const opp = s.myOpportunities.find((o) => o.id === item.ref);
-      if (!opp) break;
-      const current = s.applicants[opp.id] ?? [];
-      const pool = world.people.filter(
-        (p) => p.sport === opp.sport && p.roles.includes('athlete') && !current.includes(p.id) && overall(p.attrs, p.sport) >= opp.minRating - 3,
-      );
-      if (!pool.length) break;
-      const who = pick(r, pool);
-      patch.applicants = { ...s.applicants, [opp.id]: [...current, who.id] };
-      notes.push(notify({ title: 'New applicant 🃏', body: `${who.name} applied to “${opp.title}”.`, icon: '🃏', link: `/opportunity/${opp.id}` }, now));
-      break;
-    }
-    case 'followers': {
-      const level = levelFromXp(s.xp);
-      const gain = int(r, 2, 6) + level * int(r, 1, 3) + s.highlights.length * 2;
-      patch.followers = s.followers + gain;
-      notes.push(notify({ title: `+${gain} new followers`, body: 'People are noticing your card. Keep posting!', icon: '📣', link: '/me' }, now));
-      break;
-    }
-    case 'store-sale': {
-      if (!s.myStore) break;
-      if (s.myProducts.length && s.followers > 0) {
-        const p = pick(r, s.myProducts.filter((x) => x.stock > 0));
-        if (p) {
-          const buyer = pick(r, world.people.filter((x) => x.roles.includes('athlete')));
-          const sale: Order = {
-            id: uid('or'),
-            at: now,
-            items: [{ productId: p.id, name: p.name, qty: 1, price: p.price, size: p.sizes?.[int(r, 0, p.sizes.length - 1)] }],
-            total: p.price,
-            fee: Math.round(p.price * MERCH_FEE * 100) / 100,
-            payment: 'Card',
-            status: 'paid',
-            sale: true,
-            buyer: buyer.name,
-          };
-          patch.orders = [sale, ...s.orders];
-          patch.myProducts = s.myProducts.map((x) => (x.id === p.id ? { ...x, stock: x.stock - 1 } : x));
-          notes.push(notify({ title: 'You made a sale! 💸', body: `${buyer.name} bought ${p.name}.`, icon: '💸', link: '/my-store' }, now));
-        }
-      }
-      next.push({ id: uid('s'), kind: 'store-sale', ref: 'st-me', due: now + int(r, 20, 60) * 60_000 });
-      break;
-    }
-    case 'post-likes': {
-      const post = s.myPosts.find((p) => p.id === item.ref);
-      if (!post) break;
-      const gain = int(r, 3, 12) + Math.floor(s.followers / 20);
-      const commenters = world.people.filter((p) => p.sport === post.sport && p.roles.includes('athlete'));
-      const commenter = pick(r, commenters);
-      const c: Comment = {
-        id: uid('c'),
-        authorId: commenter.id,
-        text: pick(r, ['🔥🔥🔥', 'Let’s go!', 'Big moves 💪', 'Keep grinding!', 'That’s clean 👏', 'See you at tryouts!']),
-        at: now,
-      };
-      patch.myPosts = s.myPosts.map((p) => (p.id === post.id ? { ...p, likes: p.likes + gain } : p));
-      patch.comments = { ...s.comments, [post.id]: [...(s.comments[post.id] ?? []), c] };
-      if (post.likes + gain < 40) next.push({ id: uid('s'), kind: 'post-likes', ref: post.id, due: now + int(r, 1, 5) * 60_000 });
-      break;
-    }
-  }
-
-  if (notes.length) patch = { ...patch, notifications: [...notes, ...(patch.notifications ?? s.notifications)].slice(0, 150) };
-  return { patch, next };
+/** When the next self-assessment opens (built-in or Claude). */
+export function nextSelfAssessment(s: Pick<Data, 'assessments'>): number {
+  const last = s.assessments.find((a) => a.source !== 'referee');
+  return last ? last.at + SELF_COOLDOWN : 0;
 }
 
 export function selectUnread(s: Data): number {

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Empty, Field, Segmented, Sheet, Stepper, TopBar } from '../components/ui';
 import { SPORTS, SPORT_BY_ID, country, type SportId } from '../data/sports';
 import { dateOnly, money, when } from '../lib/format';
+import { allowsDraws } from '../data/time';
 import { TICKET_FEE, useApp } from '../lib/store';
 import type { Game, League } from '../lib/types';
 import { gameStatus, standings, teamById, useView } from '../lib/view';
@@ -83,7 +84,7 @@ export function LeagueScreen() {
   const now = Date.now();
   const played = games.filter((g) => g.homeScore !== undefined).sort((a, b) => b.at - a.at);
   const upcoming = games.filter((g) => g.homeScore === undefined).sort((a, b) => a.at - b.at);
-  const noDraws = league.sport === 'basketball' || league.sport === 'tennis' || league.sport === 'volleyball';
+  const noDraws = !allowsDraws(league.sport);
 
   function openResult(g: Game) {
     setEditing(g);
@@ -284,7 +285,6 @@ export function NewLeague() {
       { name: name.trim(), sport, region: venueCity.trim() || profile.city, country: profile.country, level, teamIds, season: String(year) },
       { start: startAt, venueCity: venueCity.trim() || profile.city, price },
     );
-    if (!profile.roles.includes('league')) s.updateProfile({ roles: [...profile.roles, 'league'] });
     s.showToast(`League created with ${gamesCount} games`);
     nav(`/league/${id}`, { replace: true });
   }

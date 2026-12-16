@@ -1,51 +1,113 @@
-/** Joins the sample world with what the user created, for the screens. */
+/**
+ * Joins every account saved on this phone into one picture for the screens. There is no sample data:
+ * every person, team, league, game, opportunity, store and post here was made by a real account.
+ */
 import { useMemo } from 'react';
-import { getWorld, gameLength, HOUR, scoreFor, type World } from '../data/world';
-import { SPORTS, type SportId, SPORT_BY_ID } from '../data/sports';
-import { hash, int, rng } from './rng';
-import { ME, mePerson, useApp, type Data } from './store';
+import { gameLength, HOUR } from '../data/time';
+import { type SportId, SPORT_BY_ID } from '../data/sports';
+import { ME, personOf, useApp, type Data } from './store';
 import { overall } from './progress';
-import type { Game, League, Opportunity, Person, Post, Product, Store, Team } from './types';
+import type { Application, Comment, Game, League, Opportunity, Person, Post, Product, Store, Team } from './types';
 
-export interface View extends World {
-  me: Person | null;
+export interface ViewApplication extends Application {
+  personId: string;
 }
 
-export function buildView(s: Data, now = Date.now()): View {
-  const country = s.profile?.country ?? 'KE';
-  const w = getWorld(country, now);
-  const me = mePerson(s);
-  const blocked = new Set(s.blocked);
-  const people = me ? [me, ...w.people.filter((p) => !blocked.has(p.id))] : w.people;
+export interface View {
+  me: Person | null;
+  people: Person[];
+  teams: Team[];
+  leagues: League[];
+  games: Game[];
+  opportunities: Opportunity[];
+  stores: Store[];
+  products: Product[];
+  posts: Post[];
+  applications: ViewApplication[];
+}
 
-  // Teams the user joined include the user on the roster.
-  const teams: Team[] = [
-    ...s.myTeams,
-    ...w.teams.map((t) => (s.joinedTeams.includes(t.id) ? { ...t, roster: [...t.roster, ME] } : t)),
-  ];
-  const leagues: League[] = [...s.myLeagues, ...w.leagues];
-  const games: Game[] = [
-    ...s.myGames,
-    ...w.games.map((g) => {
-      const res = s.results[g.id];
-      return res ? { ...g, homeScore: res[0], awayScore: res[1] } : g;
-    }),
-  ].sort((a, b) => a.at - b.at);
-  const opportunities: Opportunity[] = [...s.myOpportunities, ...w.opportunities];
-  const stores: Store[] = s.myStore ? [s.myStore, ...w.stores] : w.stores;
-  const products: Product[] = [...s.myProducts, ...w.products];
-  const posts: Post[] = [...s.myPosts, ...w.posts.filter((p) => !blocked.has(p.authorId))].sort((a, b) => b.at - a.at);
-  return { ...w, people, teams, leagues, games, opportunities, stores, products, posts, me };
+/** Every account on the phone with its id in the signed-in account's frame. */
+function accounts(s: Data, directory: Record<string, Data>): { id: string; realId: string; d: Data }[] {
+  const list: { id: string; realId: string; d: Data }[] = [];
+  if (s.profile) list.push({ id: ME, realId: s.profile.id, d: s });
+  for (const [id, d] of Object.entries(directory)) if (d.profile && id !== s.profile?.id) list.push({ id, realId: id, d });
+  return list;
+}
+
+export function buildView(s: Data, directory: Record<string, Data>): View {
+  const activeId = s.profile?.id ?? '';
+  const all = accounts(s, directory);
+  const blocked = new Set(s.blocked);
+  /** Maps an id stored in `ownerId`'s data to the signed-in account's frame. */
+  const mapper = (ownerId: string) => (id: string) => (id === ME ? ownerId : id === activeId ? ME : id);
+
+  const people: Person[] = [];
+  const teams: Team[] = [];
+  const leagues: League[] = [];
+  const games: Game[] = [];
+  const opportunities: Opportunity[] = [];
+  const stores: Store[] = [];
+  const products: Product[] = [];
+  const posts: Post[] = [];
+  const applications: ViewApplication[] = [];
+  const comments = new Map<string, Comment[]>();
+  const likes = new Map<string, number>();
+
+  for (const { id, d } of all) {
+    const map = mapper(id);
+    const mine = id === ME;
+    const person = personOf(d, id);
+    if (person && (mine || !blocked.has(id))) people.push(person);
+    for (const t of d.myTeams) teams.push({ ...t, mine, roster: t.roster.map(map), lineup: t.lineup.map((x) => (x ? map(x) : null)), coachId: t.coachId ? map(t.coachId) : undefined });
+    for (const l of d.myLeagues) leagues.push({ ...l, mine });
+    for (const g of d.myGames) games.push({ ...g, mine });
+    for (const o of d.myOpportunities) opportunities.push({ ...o, mine, coachId: map(o.coachId) });
+    if (d.myStore) stores.push({ ...d.myStore, mine, ownerId: id });
+    for (const p of d.myProducts) products.push(p);
+    if (mine || !blocked.has(id)) for (const p of d.myPosts) posts.push({ ...p, authorId: map(p.authorId) });
+    for (const a of d.applications) applications.push({ ...a, personId: id });
+    for (const [postId, list] of Object.entries(d.comments)) {
+      const mapped = list.filter(() => mine || !blocked.has(id)).map((c) => ({ ...c, authorId: map(c.authorId) }));
+      comments.set(postId, [...(comments.get(postId) ?? []), ...mapped]);
+    }
+    for (const postId of d.liked) likes.set(postId, (likes.get(postId) ?? 0) + 1);
+  }
+
+  // Followers: how many other accounts follow each person.
+  for (const p of people) {
+    const realId = p.id === ME ? activeId : p.id;
+    // Follow lists always hold real profile ids (no account follows itself).
+    p.followers = all.filter((a) => a.realId !== realId && a.d.following.includes(realId)).length;
+    // A team the person is on, from any account's roster.
+    p.teamId = teams.find((t) => t.roster.includes(p.id))?.id ?? p.teamId;
+  }
+
+  const fullPosts = posts
+    .map((p) => ({ ...p, likes: likes.get(p.id) ?? 0, comments: [...p.comments, ...(comments.get(p.id) ?? [])].sort((a, b) => a.at - b.at) }))
+    .sort((a, b) => b.at - a.at);
+
+  return {
+    me: people.find((p) => p.id === ME) ?? null,
+    people,
+    teams,
+    leagues,
+    games: games.sort((a, b) => a.at - b.at),
+    opportunities: opportunities.sort((a, b) => a.at - b.at),
+    stores,
+    products,
+    posts: fullPosts,
+    applications,
+  };
 }
 
 export function useView(): View {
   const s = useApp();
   const hourKey = Math.floor(Date.now() / HOUR);
   return useMemo(
-    () => buildView(s),
-    // Rebuild when user data changes or the hour turns.
+    () => buildView(s, s.directory),
+    // Rebuild when any account's shared data changes or the hour turns.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [s.profile, s.attrs, s.xp, s.gameLogs, s.followers, s.myTeams, s.joinedTeams, s.myLeagues, s.myGames, s.results, s.myOpportunities, s.myStore, s.myProducts, s.myPosts, s.blocked, hourKey],
+    [s.profile, s.attrs, s.xp, s.gameLogs, s.assessments, s.following, s.liked, s.comments, s.applications, s.myTeams, s.joinedTeams, s.myLeagues, s.myGames, s.myOpportunities, s.myStore, s.myProducts, s.myPosts, s.blocked, s.directory, hourKey],
   );
 }
 
@@ -108,81 +170,11 @@ export function standings(league: League, games: Game[]): Standing[] {
 export type GameStatus = 'upcoming' | 'live' | 'final';
 
 export function gameStatus(g: Game, now = Date.now()): GameStatus {
-  if (g.homeScore !== undefined && g.awayScore !== undefined && (g.at + gameLength(g.sport) * 60_000 <= now || g.mine)) return 'final';
-  if (g.at <= now && now < g.at + gameLength(g.sport) * 60_000) return 'live';
-  if (g.at + gameLength(g.sport) * 60_000 <= now) return 'final';
+  const end = g.at + gameLength(g.sport) * 60_000;
+  if (g.homeScore !== undefined && g.awayScore !== undefined) return 'final';
+  if (g.at <= now && now < end) return 'live';
+  if (end <= now) return 'final';
   return 'upcoming';
-}
-
-const SLOT = 2 * HOUR;
-
-/** Featured live broadcasts: one game per sport in every two-hour slot, so there is always something on. */
-export function featuredLive(v: View, now = Date.now()): Game[] {
-  const slot = Math.floor(now / SLOT);
-  return SPORTS.map((s, i) => {
-    const r = rng(hash(`live|${slot}|${s.id}`));
-    const pool = v.teams.filter((t) => t.sport === s.id && !t.mine);
-    const a = pool[int(r, 0, pool.length - 1)];
-    let b = pool[int(r, 0, pool.length - 1)];
-    if (b.id === a.id) b = pool[(pool.indexOf(a) + 1) % pool.length];
-    // Stagger start times so games are at different stages.
-    const start = slot * SLOT - (i * 13 + 5) * 60_000;
-    return {
-      id: `live-${slot}-${s.id}`,
-      sport: s.id,
-      homeId: a.id,
-      awayId: b.id,
-      at: start,
-      venue: `${a.city} Arena`,
-      city: a.city,
-      price: 0,
-      vipPrice: 0,
-      streamed: true,
-    };
-  });
-}
-
-export interface LiveEvent {
-  minute: number;
-  side: 'home' | 'away';
-  points: number;
-  text: string;
-}
-
-/** A believable sequence of scoring events for a broadcast, revealed as time passes. */
-export function liveEvents(g: Game, homeName: string, awayName: string): LiveEvent[] {
-  const r = rng(hash('ev|' + g.id));
-  const [hs, as] = scoreFor(g.sport, r);
-  const len = Math.min(gameLength(g.sport), 100);
-  const events: LiveEvent[] = [];
-  const unit: Record<SportId, number[]> = {
-    basketball: [2, 2, 2, 3, 1],
-    soccer: [1],
-    football: [7, 3, 7],
-    tennis: [1],
-    volleyball: [1],
-    rugby: [5, 7, 3],
-  };
-  const words: Record<SportId, (pts: number) => string> = {
-    basketball: (p) => (p === 3 ? 'drains a three!' : p === 1 ? 'hits the free throw' : 'scores inside'),
-    soccer: () => 'GOAL! ⚽',
-    football: (p) => (p === 3 ? 'field goal is good' : 'TOUCHDOWN! 🏈'),
-    tennis: () => 'wins the set',
-    volleyball: () => 'takes the set',
-    rugby: (p) => (p === 5 ? 'TRY! 🏉' : p === 7 ? 'try and conversion!' : 'penalty goal'),
-  };
-  const addSide = (side: 'home' | 'away', total: number) => {
-    let left = total;
-    while (left > 0) {
-      const options = unit[g.sport].filter((u) => u <= left);
-      const pts = options.length ? options[int(r, 0, options.length - 1)] : left;
-      left -= pts;
-      events.push({ minute: int(r, 1, len - 1), side, points: pts, text: `${side === 'home' ? homeName : awayName} ${words[g.sport](pts)}` });
-    }
-  };
-  addSide('home', hs);
-  addSide('away', as);
-  return events.sort((a, b) => a.minute - b.minute);
 }
 
 export function liveMinute(g: Game, now = Date.now()): number {

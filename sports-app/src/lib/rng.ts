@@ -1,4 +1,4 @@
-/** Small, fast seeded random generator (mulberry32), so sample content is the same on every phone. */
+/** Small, fast seeded random generator (mulberry32), used for shuffling exams and plans. */
 export function rng(seed: number): () => number {
   let a = seed >>> 0;
   return () => {

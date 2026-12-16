@@ -1,11 +1,11 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ICamera } from '../components/Icons';
+import { CameraCapture } from '../components/CameraCapture';
 import { Field, Stepper, TopBar } from '../components/ui';
-import { COUNTRIES, SPORTS, SPORT_BY_ID, country, type SportId } from '../data/sports';
-import { squareDataUrl } from '../lib/media';
-import { useApp } from '../lib/store';
-import { ROLES, type Profile, type Role } from '../lib/types';
+import { COUNTRIES, SPORT_BY_ID, country } from '../data/sports';
+import { roleOf, useApp } from '../lib/store';
+import { ROLES, type Profile } from '../lib/types';
 
 export function EditProfile() {
   const nav = useNavigate();
@@ -15,32 +15,27 @@ export function EditProfile() {
   const [bio, setBio] = useState(p.bio);
   const [city, setCity] = useState(p.city);
   const [countryCode, setCountry] = useState(p.country);
-  const [sport, setSport] = useState<SportId>(p.sport);
-  const [sports, setSports] = useState<SportId[]>(p.sports);
+  const sport = p.sport;
+  const role = roleOf(p);
   const [position, setPosition] = useState(p.position);
   const [heightCm, setHeight] = useState(p.heightCm);
   const [weightKg, setWeight] = useState(p.weightKg);
   const [dominant, setDominant] = useState<Profile['dominant']>(p.dominant);
-  const [roles, setRoles] = useState<Role[]>(p.roles);
   const [photo, setPhoto] = useState(p.photo);
   const [error, setError] = useState('');
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [camera, setCamera] = useState(false);
 
   function save() {
     if (name.trim().length < 2) return setError('Enter your name.');
-    if (!roles.length) return setError('Pick at least one role.');
     s.updateProfile({
       name: name.trim(),
       bio: bio.trim(),
       city: city.trim() || p.city,
       country: countryCode,
-      sport,
-      sports: [sport, ...sports.filter((x) => x !== sport)],
       position,
       heightCm,
       weightKg,
       dominant,
-      roles,
       photo,
     });
     s.showToast('Profile saved');
@@ -51,29 +46,16 @@ export function EditProfile() {
     <div className="screen no-nav">
       <TopBar title="Edit profile" right={<button className="btn grad sm" onClick={save}>Save</button>} />
       <div className="row" style={{ marginBottom: 18 }}>
-        <button onClick={() => fileRef.current?.click()} style={{ width: 88, height: 88, borderRadius: '50%', overflow: 'hidden', background: '#fff', boxShadow: 'var(--shadow)', display: 'grid', placeItems: 'center' }} aria-label="Change photo">
+        <button onClick={() => setCamera(true)} style={{ width: 88, height: 88, borderRadius: '50%', overflow: 'hidden', background: '#fff', boxShadow: 'var(--shadow)', display: 'grid', placeItems: 'center' }} aria-label="Take a new photo">
           {photo ? <img src={photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <ICamera width={30} height={30} color="var(--violet)" />}
         </button>
         <div className="stack-sm">
-          <button className="btn soft sm" onClick={() => fileRef.current?.click()}>
-            Change photo
+          <button className="btn soft sm" onClick={() => setCamera(true)}>
+            Take a new photo
           </button>
-          {photo && (
-            <button className="btn ghost xs" onClick={() => setPhoto(undefined)}>
-              Remove
-            </button>
-          )}
+          <span className="tiny muted">Camera only. Gallery photos aren’t accepted.</span>
         </div>
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          hidden
-          onChange={async (e) => {
-            const f = e.target.files?.[0];
-            if (f) setPhoto(await squareDataUrl(f).catch(() => photo));
-          }}
-        />
+        <CameraCapture open={camera} onClose={() => setCamera(false)} onPhoto={setPhoto} />
       </div>
       <Field label="Name">
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
@@ -95,54 +77,24 @@ export function EditProfile() {
           <input className="input" value={city} onChange={(e) => setCity(e.target.value)} />
         </Field>
       </div>
-      <h3 style={{ margin: '6px 0 10px' }}>Roles</h3>
-      <div className="chip-wrap">
-        {ROLES.map((r) => {
-          const on = roles.includes(r.id);
-          return (
-            <button key={r.id} className={`chip wrap${on ? ' on' : ''}`} onClick={() => setRoles(on ? roles.filter((x) => x !== r.id) : [...roles, r.id])}>
-              {r.emoji} {r.name}
-            </button>
-          );
-        })}
+      <div className="card flat row between" style={{ marginBottom: 10 }}>
+        <div>
+          <div className="tiny muted">Role and sport</div>
+          <b>
+            {ROLES.find((r) => r.id === role)?.emoji} {ROLES.find((r) => r.id === role)?.name} · {SPORT_BY_ID[sport].emoji} {SPORT_BY_ID[sport].name}
+          </b>
+        </div>
+        <span className="tiny muted" style={{ maxWidth: 150, textAlign: 'right' }}>Fixed for this account. Add another account from Me.</span>
       </div>
-      <h3 style={{ margin: '18px 0 10px' }}>Main sport</h3>
-      <div className="chip-wrap">
-        {SPORTS.map((x) => (
-          <button
-            key={x.id}
-            className={`chip wrap${sport === x.id ? ' on' : ''}`}
-            onClick={() => {
-              setSport(x.id);
-              if (x.id !== sport) setPosition(x.positions[0].id);
-              if (!sports.includes(x.id)) setSports([...sports, x.id]);
-            }}
-          >
-            {x.emoji} {x.name}
-          </button>
-        ))}
-      </div>
-      {sport !== p.sport && <p className="tiny muted" style={{ marginTop: 6 }}>Changing your main sport builds a new training plan. Your XP and level stay.</p>}
-      <h3 style={{ margin: '18px 0 10px' }}>Position</h3>
-      <div className="chip-wrap">
+      {role === 'athlete' && <h3 style={{ margin: '18px 0 10px' }}>Position</h3>}
+      {role === 'athlete' && <div className="chip-wrap">
         {SPORT_BY_ID[sport].positions.map((x) => (
           <button key={x.id} className={`chip wrap${position === x.id ? ' on' : ''}`} onClick={() => setPosition(x.id)}>
             {x.name}
           </button>
         ))}
-      </div>
-      <h3 style={{ margin: '18px 0 10px' }}>Other sports</h3>
-      <div className="chip-wrap">
-        {SPORTS.filter((x) => x.id !== sport).map((x) => {
-          const on = sports.includes(x.id);
-          return (
-            <button key={x.id} className={`chip wrap${on ? ' on' : ''}`} onClick={() => setSports(on ? sports.filter((y) => y !== x.id) : [...sports, x.id])}>
-              {x.emoji} {x.name}
-            </button>
-          );
-        })}
-      </div>
-      <div className="card stack section">
+      </div>}
+      {role === 'athlete' && <div className="card stack section">
         <div className="row between">
           <b>Height (cm)</b>
           <Stepper value={heightCm} onChange={setHeight} min={120} max={230} />
@@ -161,7 +113,7 @@ export function EditProfile() {
             ))}
           </div>
         </div>
-      </div>
+      </div>}
       {error && <div className="error">{error}</div>}
       <button className="btn grad block section" onClick={save}>
         Save changes
