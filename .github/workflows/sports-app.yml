@@ -1,0 +1,52 @@
+name: Sports App
+
+on:
+  push:
+    paths:
+      - 'sports-app/**'
+      - '.github/workflows/sports-app.yml'
+  pull_request:
+    paths:
+      - 'sports-app/**'
+      - '.github/workflows/sports-app.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: sports-app
+
+jobs:
+  build:
+    name: Test and build the APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: sports-app/package-lock.json
+      # Capacitor 7 needs Java 21.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npx cap sync android
+      - name: Build the APK
+        working-directory: sports-app/android
+        run: ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SportsApp-debug-apk
+          path: sports-app/android/app/build/outputs/apk/debug/app-debug.apk

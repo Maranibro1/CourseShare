@@ -1,0 +1,10 @@
+{
+  "name": "Sports App",
+  "short_name": "Sports App",
+  "description": "Your player card, your path into the game.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#14102E",
+  "theme_color": "#14102E",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

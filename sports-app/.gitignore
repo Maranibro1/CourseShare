@@ -1,0 +1,8 @@
+node_modules
+dist
+*.log
+*.tsbuildinfo
+*.apk
+
+# The downloadable release build is kept on purpose.
+!release/*.apk
