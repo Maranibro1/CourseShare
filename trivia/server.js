@@ -194,7 +194,11 @@ async function handleApi(req, res, url) {
 
   if (method === 'GET' && parts[1] === 'health') return json(res, 200, { ok: true });
   if (method === 'GET' && parts[1] === 'library') return json(res, 200, { trivias: LIBRARY });
-  if (method === 'GET' && parts[1] === 'info') return json(res, 200, { lanUrls: lanUrls() });
+  if (method === 'GET' && parts[1] === 'info') {
+    // Only for hosting from your own computer: online, visitors get nothing.
+    const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+    return json(res, 200, { lanUrls: local ? lanUrls() : [] });
+  }
 
   if (method === 'GET' && parts[1] === 'qr') {
     const data = String(url.searchParams.get('data') ?? '').slice(0, 500);

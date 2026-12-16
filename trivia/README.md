@@ -47,10 +47,44 @@ prints its Wi-Fi address (like `http://192.168.1.20:3000`); when you host from
 `localhost`, the join link and QR code use that address automatically, so phones
 on the same Wi-Fi can join. Set `PORT` to use another port.
 
-To let people join from anywhere, deploy it to any Node host (Render, Railway,
-Fly.io, a VPS…) with `npm install` as the build command and `npm start` as the
-start command. Run a single instance: games live in the server's memory (they're
-forgotten after 3 idle hours, or if the server restarts).
+## Put it online (so anyone can join from anywhere)
+
+The easiest free option is [Render](https://render.com). About 5 minutes:
+
+1. Sign in to Render with your GitHub account.
+2. Click **New +** → **Web Service**, and pick the `CourseShare` repository.
+   (If it isn't listed, click **Configure account** and give Render access to it.)
+3. Fill in the form:
+
+   | Setting | Value |
+   | --- | --- |
+   | Name | anything, e.g. `quizhive` (it becomes `quizhive.onrender.com`) |
+   | Branch | the branch QuizHive is on (`main` once it's merged) |
+   | Root Directory | `trivia` |
+   | Language | Node |
+   | Build Command | `npm ci` |
+   | Start Command | `npm start` |
+   | Instance Type | Free |
+
+   Under **Advanced**, set **Health Check Path** to `/api/health`.
+4. Click **Deploy Web Service**. When the log says *QuizHive is running*, open
+   the `https://….onrender.com` address at the top of the page. That's your
+   site: host from it, and the join link and QR code will point there
+   automatically.
+
+Render redeploys by itself each time that branch changes on GitHub.
+
+**About the free plan:** Render puts a free site to sleep after about 15
+minutes without visits. The next visit wakes it, which takes up to a minute, so
+open the site a minute before you start. Waking up starts fresh, so games from
+before the nap are gone (nobody would still be in them). A paid instance stays
+awake.
+
+**Other hosts.** Any host that runs Node works: use `trivia` as the folder,
+`npm ci` to build and `npm start` to run. The host must set `PORT` (they all
+do). There's also a `Dockerfile` for hosts that run containers (Fly.io, Railway,
+a VPS). Run just one copy of the server: games live in its memory, and
+they're forgotten after 3 idle hours or when it restarts.
 
 ## Tests
 
