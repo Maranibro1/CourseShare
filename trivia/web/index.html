@@ -170,56 +170,6 @@ const LETTERS = ['A', 'B', 'C', 'D'];
 const TIMES = [10, 20, 30, 60];
 const TOPICS = ['General Knowledge', 'Science', 'Geography', 'Sports', 'History', 'Movies', 'Music', 'Technology', 'Kenya'];
 const XP_PER_LEVEL = 300;
-const PLACEMENT_XP = { 1: 150, 2: 100, 3: 50 };
-
-const q = (text, options, correct, time = 20) => ({ text, options, correct, time });
-const LIBRARY = [
-  { id: 'general-knowledge', title: 'General Knowledge', topic: 'Everything', questions: [
-    q('How many continents are there?', ['5', '6', '7', '8'], 2),
-    q('What is the largest ocean on Earth?', ['Atlantic', 'Indian', 'Arctic', 'Pacific'], 3),
-    q('How many days are in a leap year?', ['364', '365', '366', '367'], 2),
-    q('Which planet is known as the Red Planet?', ['Venus', 'Mars', 'Jupiter', 'Mercury'], 1),
-    q('Who painted the Mona Lisa?', ['Michelangelo', 'Leonardo da Vinci', 'Raphael', 'Vincent van Gogh'], 1),
-    q('What is the hardest natural substance?', ['Gold', 'Iron', 'Diamond', 'Quartz'], 2),
-    q('How many sides does a hexagon have?', ['5', '6', '7', '8'], 1),
-    q('Which language has the most native speakers?', ['English', 'Spanish', 'Mandarin Chinese', 'Hindi'], 2)] },
-  { id: 'science', title: 'Science Starter', topic: 'Science', questions: [
-    q('What is the chemical formula for water?', ['H2O', 'CO2', 'O2', 'NaCl'], 0),
-    q('Which gas do plants take in from the air to make food?', ['Oxygen', 'Nitrogen', 'Carbon dioxide', 'Hydrogen'], 2),
-    q('What is the centre of an atom called?', ['Electron', 'Nucleus', 'Neutrino', 'Photon'], 1),
-    q('Roughly how fast does light travel?', ['30,000 km/s', '150,000 km/s', '300,000 km/s', '1,000,000 km/s'], 2),
-    q('Which organ pumps blood around the body?', ['Lungs', 'Liver', 'Heart', 'Kidneys'], 2),
-    q('What is the chemical symbol for gold?', ['Go', 'Gd', 'Au', 'Ag'], 2),
-    q('How many bones are in an adult human body?', ['186', '206', '226', '256'], 1),
-    q('Which force keeps us on the ground?', ['Magnetism', 'Friction', 'Gravity', 'Inertia'], 2)] },
-  { id: 'geography', title: 'Around the World', topic: 'Geography', questions: [
-    q('What is the capital of Kenya?', ['Mombasa', 'Nairobi', 'Kisumu', 'Nakuru'], 1),
-    q('What is the highest mountain in Africa?', ['Mount Kenya', 'Kilimanjaro', 'Mount Stanley', 'Mount Elgon'], 1),
-    q('Which is the largest country by area?', ['Canada', 'China', 'United States', 'Russia'], 3),
-    q('What is the capital of Japan?', ['Osaka', 'Kyoto', 'Tokyo', 'Hiroshima'], 2),
-    q('Lake Victoria is shared by Kenya, Uganda and which other country?', ['Tanzania', 'Ethiopia', 'Rwanda', 'Burundi'], 0),
-    q('Which is the largest hot desert in the world?', ['Gobi', 'Kalahari', 'Sahara', 'Arabian'], 2),
-    q('What is the capital of Australia?', ['Sydney', 'Melbourne', 'Canberra', 'Perth'], 2),
-    q('In which country is the city of Marrakech?', ['Egypt', 'Tunisia', 'Morocco', 'Algeria'], 2)] },
-  { id: 'football', title: 'Football Fever', topic: 'Sports', questions: [
-    q('How many players does each team have on the pitch?', ['9', '10', '11', '12'], 2, 15),
-    q('Which country won the 2022 FIFA World Cup?', ['France', 'Argentina', 'Brazil', 'Croatia'], 1),
-    q('How long is a normal match, not counting stoppage or extra time?', ['80 minutes', '90 minutes', '100 minutes', '120 minutes'], 1),
-    q('Which English club is nicknamed "The Red Devils"?', ['Liverpool', 'Arsenal', 'Manchester United', 'Nottingham Forest'], 2),
-    q("How often is the men's FIFA World Cup held?", ['Every 2 years', 'Every 3 years', 'Every 4 years', 'Every 5 years'], 2),
-    q('Which country hosted the 2010 World Cup?', ['Brazil', 'South Africa', 'Germany', 'Russia'], 1),
-    q("Who has won the most Ballon d'Or awards?", ['Cristiano Ronaldo', 'Lionel Messi', 'Michel Platini', 'Johan Cruyff'], 1),
-    q('Which card sends a player off?', ['Yellow', 'Red', 'Green', 'Blue'], 1, 10)] },
-  { id: 'tech', title: 'Tech & Internet', topic: 'Technology', questions: [
-    q('What does "www" stand for in a web address?', ['World Wide Web', 'Wide World Web', 'Web World Wide', 'World Web Wide'], 0),
-    q('Who started Microsoft with Paul Allen?', ['Steve Jobs', 'Bill Gates', 'Larry Page', 'Mark Zuckerberg'], 1),
-    q('What does CPU stand for?', ['Central Processing Unit', 'Computer Personal Unit', 'Central Power Unit', 'Core Processing Utility'], 0),
-    q('Which company makes the iPhone?', ['Samsung', 'Google', 'Apple', 'Nokia'], 2),
-    q('What does HTML stand for?', ['HyperText Markup Language', 'High Tech Modern Language', 'HyperTool Multi Language', 'Home Text Making Language'], 0),
-    q('Which Kenyan mobile money service launched in 2007?', ['M-Pesa', 'Airtel Money', 'T-Kash', 'Equitel'], 0),
-    q('How many bits are in a byte?', ['4', '8', '16', '32'], 1, 15),
-    q('Which symbol is in every email address?', ['#', '@', '&', '%'], 1, 10)] },
-];
 
 // ---- helpers ---------------------------------------------------------------
 
@@ -269,101 +219,76 @@ function confirmBtn(cls, label, sure, fn) {
   return b;
 }
 
-// ---- scoring rules ----------------------------------------------------------
-
-const answerPoints = (elapsed, limit) => Math.round(1000 * (1 - Math.min(Math.max(elapsed / limit, 0), 1) / 2));
-const streakBonus = (s) => (s >= 2 ? Math.min((s - 1) * 100, 500) : 0);
-const gameXp = ({ score, correct, rank }) => 25 + correct * 10 + Math.floor(score / 20) + (PLACEMENT_XP[rank] || 0);
-function rankList(players) {
-  const sorted = [...players].sort((a, b) => b.score - a.score || a.joined - b.joined);
-  let rank = 0, last = null;
-  return sorted.map((p, i) => { if (p.score !== last) { rank = i + 1; last = p.score; } return { ...p, rank }; });
-}
-
-// ---- saved data -----------------------------------------------------------------
-
-const myTrivias = () => store.get('qh_my_trivias', []);
-function saveMyTrivia(t) { store.set('qh_my_trivias', [{ ...t, updatedAt: Date.now() }, ...myTrivias().filter((x) => x.id !== t.id)]); }
-const profile = () => store.get('qh_profile', { xp: 0, games: 0, awarded: [] });
-const levelInfo = (xp) => ({ level: Math.floor(xp / XP_PER_LEVEL) + 1, into: xp % XP_PER_LEVEL, pct: (xp % XP_PER_LEVEL) / XP_PER_LEVEL * 100 });
-
-// ---- platform features -----------------------------------------------------------
-
-// Live games run over Supabase Realtime: the host's page broadcasts each screen,
-// and players' pages publish their name and answer as presence.
-// The publishable key is meant to be public; Realtime needs no tables.
+// ---- Supabase: where everything is kept ----------------------------------------------------------
+// Trivias, games, players, answers, scores and XP all live in Supabase. This page calls the
+// qh_* database functions, which check this device's key and do the scoring themselves.
+// Realtime pings tell an open game screen to fetch its new state.
+// The publishable key is meant to be public: the tables are closed to it, only the functions are open.
 const SUPABASE_URL = 'https://mrdfpixentchudzytwwh.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hQxSbKanzKyLlupsFq50bg_1M_VPZVd';
+let sb = null;
+try {
+  if (window.supabase && window.supabase.createClient) {
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  }
+} catch { sb = null; }
 
-function makeRoom() {
-  if (!window.supabase || !window.supabase.createClient) return null;
-  const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    realtime: { params: { eventsPerSecond: 20 } },
-  });
-  // One id per browser tab; it survives a reload, so a player keeps their place.
-  let me = null;
-  try { me = sessionStorage.getItem('qh_peer'); } catch {}
-  if (!me) { me = (uid() + uid()).replace(/[^a-z0-9]/g, '').slice(0, 14); try { sessionStorage.setItem('qh_peer', me); } catch {} }
-  const sender = (peer) => ({ peer, by: peer, isMe: peer === me, sameTab: peer === me, kind: 'viewer', guest: false });
+// This device's secret key. It is what makes your trivias, games and XP yours; Supabase keeps only its hash.
+const KEY = (() => {
+  let k = store.get('qh_key');
+  if (typeof k !== 'string' || !/^[0-9a-f]{48}$/.test(k)) {
+    const b = new Uint8Array(24);
+    crypto.getRandomValues(b);
+    k = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+    store.set('qh_key', k);
+  }
+  return k;
+})();
+
+const OFFLINE = "Couldn't reach QuizHive. Check your internet connection and try again.";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Calls a qh_* database function. Errors carry a message ready to show people. */
+async function rpc(fn, args) {
+  if (!sb) throw new Error(OFFLINE);
+  let res;
+  try { res = await sb.rpc(fn, args); } catch { throw new Error(OFFLINE); }
+  if (res.error) throw new Error(res.error.code === 'P0001' ? res.error.message : OFFLINE);
+  return res.data;
+}
+
+/** Keeps a game screen current: fetches its state on every Realtime ping, and every few seconds anyway. */
+function watchGame(gameId, events, onState, onError) {
+  let alive = true, busy = false, again = false, soon = null, fails = 0, last = 0;
+  const accept = (s) => {
+    if (!alive || !s || s.now < last) return; // an older answer arriving late
+    last = s.now;
+    s.offset = s.now - Date.now(); // the server's clock minus ours
+    onState(s);
+  };
+  const pull = async () => {
+    if (!alive) return;
+    if (busy) { again = true; return; }
+    busy = true;
+    try { accept(await rpc('qh_state', { p_game: gameId, p_key: KEY })); fails = 0; }
+    catch (e) { fails += 1; if (alive) onError(e, fails); }
+    finally { busy = false; if (again && alive) { again = false; pull(); } }
+  };
+  const nudge = () => { clearTimeout(soon); soon = setTimeout(pull, 100); };
+  const ch = sb.channel('qh-game-' + gameId);
+  for (const ev of events) ch.on('broadcast', { event: ev }, nudge);
+  ch.subscribe();
+  const iv = setInterval(pull, 3500);
+  pull();
   return {
-    join(name) {
-      return new Promise((resolve, reject) => {
-        const ch = client.channel(name, { config: { broadcast: { self: true }, presence: { key: me } } });
-        const topics = {}, peerFns = [];
-        let mine = {}, prev = new Map(), settled = false;
-        const snapshot = () => {
-          const st = ch.presenceState(), list = [];
-          for (const [key, metas] of Object.entries(st)) {
-            const meta = metas[metas.length - 1] || {};
-            const { presence_ref, ...presence } = meta;
-            list.push(Object.freeze({ ...sender(key), presence, updatedAt: Date.now() }));
-          }
-          if (!list.some((p) => p.sameTab)) list.push(Object.freeze({ ...sender(me), presence: mine, updatedAt: Date.now() }));
-          return list;
-        };
-        const fire = () => {
-          const peers = snapshot(), now = new Map(peers.map((p) => [p.peer, p]));
-          const joined = peers.filter((p) => !prev.has(p.peer));
-          const left = [...prev.values()].filter((p) => !now.has(p.peer));
-          prev = now;
-          peerFns.forEach((f) => f({ peers, joined, left, updated: [] }));
-        };
-        for (const ev of ['state', 'scores']) {
-          ch.on('broadcast', { event: ev }, (m) => {
-            const pl = m.payload || {};
-            (topics[ev] || []).forEach((f) => f({ topic: ev, data: pl.d, ...sender(String(pl.p || '')) }));
-          });
-        }
-        ch.on('presence', { event: 'sync' }, fire);
-        const api = {
-          name,
-          emit: (topic, data) => ch.send({ type: 'broadcast', event: topic, payload: { d: data, p: me } }).then(() => {}),
-          on(topic, fn) { (topics[topic] ||= []).push(fn); return () => (topics[topic] = topics[topic].filter((f) => f !== fn)); },
-          presence(patch) {
-            mine = { ...mine, ...patch };
-            for (const k of Object.keys(mine)) if (mine[k] === null) delete mine[k];
-            return ch.track(mine).then(() => {});
-          },
-          peers: snapshot,
-          onPeers(fn) { peerFns.push(fn); setTimeout(fire, 0); return () => {}; },
-          leave: () => client.removeChannel(ch).then(() => {}),
-          connected: () => ch.state === 'joined',
-        };
-        const timeout = setTimeout(() => { if (!settled) { settled = true; reject(new Error('timeout')); } }, 12000);
-        ch.subscribe((status) => {
-          if (status === 'SUBSCRIBED' && !settled) { settled = true; clearTimeout(timeout); resolve(api); }
-          else if ((status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') && !settled) { settled = true; clearTimeout(timeout); reject(new Error(status)); }
-        });
-      });
-    },
+    pull,
+    set: accept,
+    stop() { alive = false; clearInterval(iv); clearTimeout(soon); sb.removeChannel(ch).catch(() => {}); },
   };
 }
 
-// Anyone can host here.
-let room = null, user = null, isAdmin = true, ready = false;
-try { room = makeRoom(); } catch { room = null; }
-ready = true;
+const levelInfo = (xp) => ({ level: Math.floor(xp / XP_PER_LEVEL) + 1, into: xp % XP_PER_LEVEL, pct: (xp % XP_PER_LEVEL) / XP_PER_LEVEL * 100 });
+const gone = (e) => /^(That game is gone|Join this game)/.test(e.message);
 
 let current = '';
 function leaveAll() {
@@ -381,7 +306,8 @@ function homeScreen() {
   const pinInput = h('input', { class: 'input huge', inputMode: 'numeric', autocomplete: 'off', maxLength: 6, placeholder: 'Game PIN', 'aria-label': 'Game PIN', id: 'pin',
     onInput: (e) => (e.target.value = e.target.value.replace(/\D/g, '')), onKeydown: (e) => e.key === 'Enter' && go() });
   const go = () => { const pin = pinInput.value.trim(); if (pin.length !== 6) return toast('A game PIN has 6 digits.'); joinScreen(pin); };
-  const p = profile(), lvl = levelInfo(p.xp);
+  const meLine = h('p', { class: 'small muted' });
+  const topBox = h('div', { class: 'card stack' }, h('h2', {}, 'Top players'), h('p', { class: 'muted dots' }, 'Loading'));
   const saved = store.get('qh_host_game');
   show(h('div', { class: 'stack enter' },
     h('section', { class: 'hero' },
@@ -397,24 +323,39 @@ function homeScreen() {
         h('p', { class: 'muted' }, "Type the 6-digit PIN on the host's screen, or scan their QR code."),
         pinInput,
         h('button', { class: 'btn big wide y', onClick: go }, 'Enter'),
-        p.games > 0 && h('p', { class: 'small muted' }, `You're level ${lvl.level} with ${fmt(p.xp)} XP from ${plural(p.games, 'game')}.`))),
-    saved && saved.phase !== 'final' && isAdmin && h('div', { class: 'card inv row between' },
-      h('div', { class: 'stack-sm' }, h('p', { class: 'label', style: 'color:var(--y)' }, 'You were hosting'), h('h3', {}, `${saved.trivia.title} · PIN ${saved.pin}`)),
+        meLine)),
+    saved && UUID.test(saved.game || '') && h('div', { class: 'card inv row between' },
+      h('div', { class: 'stack-sm' }, h('p', { class: 'label', style: 'color:var(--y)' }, 'You were hosting'), h('h3', {}, `${saved.title} · PIN ${saved.pin}`)),
       h('div', { class: 'row' },
         h('button', { class: 'btn link', style: 'color:inherit', onClick: () => { store.del('qh_host_game'); homeScreen(); } }, 'Forget it'),
-        h('button', { class: 'btn y', onClick: () => { G = saved; startHosting(); } }, 'Resume'))),
-    ready && !room && h('p', { class: 'notice' }, "Live games couldn't load. Check your internet connection and reload the page."),
+        h('button', { class: 'btn y', onClick: () => hostGame(saved.game) }, 'Resume'))),
+    !sb && h('p', { class: 'notice' }, OFFLINE),
+    topBox,
     h('section', { class: 'steps' },
       step(1, 'Make it', 'Name your trivia, pick a topic, then write questions with 2 to 4 options each.'),
       step(2, 'Invite', 'Share the game PIN, the link or the QR code. Everyone joins from their own phone.'),
       step(3, 'Play', 'Fast right answers score more. Streaks add bonus points. Everyone earns XP at the end.'))));
+  rpc('qh_me', { p_key: KEY }).then((p) => {
+    if (p.games > 0) meLine.textContent = `You're level ${levelInfo(p.xp).level} with ${fmt(p.xp)} XP from ${plural(p.games, 'game')}.`;
+  }).catch(() => {});
+  rpc('qh_top', { p_limit: 10 }).then((list) => {
+    topBox.replaceChildren(h('div', { class: 'row between' }, h('h2', {}, 'Top players'), h('p', { class: 'small muted' }, 'All-time XP')),
+      list.length ? topBoard(list) : h('p', { class: 'muted' }, 'Nobody has finished a game yet. Host one and be first on the board.'));
+  }).catch(() => topBox.replaceChildren(h('h2', {}, 'Top players'), h('p', { class: 'muted' }, OFFLINE)));
 }
 const step = (n, t, x) => h('div', { class: 'card flat stack-sm' }, h('div', { class: 'row' }, h('span', { class: 'num' }, n), h('h3', {}, t)), h('p', { class: 'muted' }, x));
+const topBoard = (list) => h('div', { class: 'board' },
+  h('div', { class: 'bhead' }, h('span', {}, '#'), h('span', {}, 'Player'), h('span', {}, 'Level'), h('span', { style: 'text-align:right' }, 'XP')),
+  list.map((e, i) => h('div', { class: 'brow' },
+    h('span', { class: 'rk' }, i + 1),
+    h('span', {}, e.name),
+    h('span', { class: 'small', style: 'opacity:.7' }, `Level ${levelInfo(e.xp).level} · ${plural(e.games, 'game')}`),
+    h('span', { class: 'pts' }, fmt(e.xp)))));
 
 // ---- creating ----------------------------------------------------------------------------
 
 const blankQ = () => ({ text: '', options: ['', '', '', ''], correct: null, time: 20 });
-const newDraft = () => ({ id: uid(), title: '', topic: '', questions: [blankQ()] });
+const newDraft = () => ({ id: null, title: '', topic: '', questions: [blankQ()] });
 
 function createChoice() {
   leaveAll();
@@ -477,6 +418,10 @@ function checkTrivia(t) {
   return null;
 }
 
+/** Saves a trivia to Supabase (a new one, or over your own copy) and returns it with its id. */
+const saveTrivia = (t) => rpc('qh_save_trivia', { p_key: KEY, p_id: UUID.test(t.id || '') ? t.id : null,
+  p_trivia: { title: t.title, topic: t.topic, questions: t.questions } });
+
 function editor(draft) {
   leaveAll();
   current = 'editor';
@@ -515,6 +460,20 @@ function editor(draft) {
   }
   const final = () => ({ id: draft.id, title: clean(draft.title, 60), topic: clean(draft.topic, 40),
     questions: draft.questions.map((x) => ({ text: clean(x.text, 200), options: x.options.map((o) => clean(o, 80)), correct: x.correct, time: x.time })) });
+  let saving = false;
+  async function store_(thenHost) {
+    if (saving || !validate()) return;
+    saving = true;
+    try {
+      const t = await saveTrivia(final());
+      draft.id = t.id;
+      if (thenHost) { store.del('qh_draft'); hostTrivia(t); }
+      else { save(); toast('Saved to your trivias.'); }
+    } catch (e) {
+      errLine.textContent = e.message;
+      toast(e.message);
+    } finally { saving = false; }
+  }
   renderList();
   show(h('div', { class: 'stack enter' },
     h('div', { class: 'progress' }, [0, 1, 2].map(() => h('span', { class: 'on' }))),
@@ -533,33 +492,47 @@ function editor(draft) {
       errLine,
       h('span', { class: 'grow' }),
       h('span', { class: 'small muted' }, plural(draft.questions.length, 'question')),
-      h('button', { class: 'btn ghost', onClick: () => { if (validate()) { saveMyTrivia(final()); toast('Saved to your trivias.'); } } }, 'Save'),
-      h('button', { class: 'btn y', onClick: () => { if (!validate()) return; const t = final(); saveMyTrivia(t); store.del('qh_draft'); hostTrivia(t); } }, 'Save & host'))));
+      h('button', { class: 'btn ghost', onClick: () => store_(false) }, 'Save'),
+      h('button', { class: 'btn y', onClick: () => store_(true) }, 'Save & host'))));
 }
 
 // ---- library ---------------------------------------------------------------------------------
 
-function libraryScreen() {
+async function libraryScreen() {
   leaveAll();
   current = 'library';
-  const mine = myTrivias();
+  show(h('p', { class: 'muted dots' }, 'Loading trivias'));
+  let lib;
+  try { lib = await rpc('qh_library', { p_key: KEY }); }
+  catch (e) {
+    if (current !== 'library') return;
+    show(statusCard('', "Can't load trivias", e.message,
+      h('button', { class: 'btn y', onClick: libraryScreen }, 'Try again'),
+      h('button', { class: 'btn link', onClick: homeScreen }, 'Back home')));
+    return;
+  }
+  if (current !== 'library') return;
   const libCard = (t, own) => h('button', { class: 'card libc', onClick: () => preview(t, own) },
     h('div', {}, h('span', { class: 'tag' }, t.topic)), h('h3', {}, t.title), h('span', { class: 'grow' }),
-    h('p', { class: 'small muted' }, plural(t.questions.length, 'question') + (own ? ' · made by you' : '')));
+    h('p', { class: 'small muted' }, plural(t.questions.length, 'question') + (own ? ' · made by you' : '') + (t.plays ? ` · played ${plural(t.plays, 'time')}` : '')));
   show(h('div', { class: 'stack enter' },
     h('div', { class: 'row between' },
       h('div', { class: 'stack-sm' }, h('p', { class: 'label' }, 'Library'), h('h1', {}, 'Pick a trivia')),
       h('button', { class: 'btn', onClick: () => wizard(newDraft(), 0) }, '+ Make my own')),
-    mine.length > 0 && h('h2', { class: 'mt' }, 'Your trivias'),
-    mine.length > 0 && h('div', { class: 'lib' }, mine.map((t) => libCard(t, true))),
+    lib.mine.length > 0 && h('h2', { class: 'mt' }, 'Your trivias'),
+    lib.mine.length > 0 && h('div', { class: 'lib' }, lib.mine.map((t) => libCard(t, true))),
     h('h2', { class: 'mt' }, 'Ready-made'),
-    h('div', { class: 'lib' }, LIBRARY.map((t) => libCard(t, false))),
+    h('div', { class: 'lib' }, lib.ready.map((t) => libCard(t, false))),
     h('button', { class: 'btn link', style: 'align-self:flex-start', onClick: homeScreen }, 'Back')));
 }
 
 function preview(t, own) {
   current = 'preview';
-  const copy = () => ({ id: own ? t.id : uid(), title: own ? t.title : `${t.title} (my copy)`.slice(0, 60), topic: t.topic, questions: t.questions.map((x) => ({ ...x, options: [...x.options] })) });
+  const copy = () => ({ id: own ? t.id : null, title: own ? t.title : `${t.title} (my copy)`.slice(0, 60), topic: t.topic, questions: t.questions.map((x) => ({ ...x, options: [...x.options] })) });
+  const del = async () => {
+    try { await rpc('qh_delete_trivia', { p_key: KEY, p_id: t.id }); toast('Trivia deleted.'); libraryScreen(); }
+    catch (e) { toast(e.message); }
+  };
   show(h('div', { class: 'stack enter' },
     h('div', { class: 'card y stack' },
       h('div', {}, h('span', { class: 'tag', style: 'background:#fff' }, t.topic)),
@@ -568,7 +541,7 @@ function preview(t, own) {
       h('div', { class: 'row' },
         h('button', { class: 'btn big', style: 'background:#111;color:#fff;border-color:#111', onClick: () => hostTrivia(t) }, 'Host this trivia'),
         h('button', { class: 'btn big', style: 'background:#fff;color:#111;border-color:#111', onClick: () => editor(copy()) }, own ? 'Edit' : 'Edit a copy'),
-        own && confirmBtn('btn link', 'Delete', 'Tap again to delete', () => { store.set('qh_my_trivias', myTrivias().filter((x) => x.id !== t.id)); libraryScreen(); }))),
+        own && confirmBtn('btn link', 'Delete', 'Tap again to delete', del))),
     h('div', { class: 'card' }, t.questions.map((x, i) => h('div', { class: 'pq' },
       h('div', { class: 'row between' }, h('h3', {}, `${i + 1}. ${x.text}`), h('span', { class: 'small muted' }, `${x.time} sec`)),
       h('div', { class: 'po' }, x.options.map((o, oi) => h('span', { class: oi === x.correct ? 'ok' : '' }, `${LETTERS[oi]}  ${o}`)))))),
@@ -589,158 +562,83 @@ setInterval(() => {
 const timerEl = (endsAt) => h('div', { class: 'timer' + (secondsLeft(endsAt) <= 5 ? ' low' : ''), 'data-timer': true, 'aria-label': 'Seconds left' }, secondsLeft(endsAt));
 const tbarEl = (endsAt, time) => h('div', { class: 'tbar' }, h('div', { 'data-tbar': true, style: `width:${Math.max(0, endsAt - Date.now()) / (time * 1000) * 100}%` }));
 
-// ---- hosting: this page runs the game ----------------------------------------------------------------
+// ---- hosting: the big screen ----------------------------------------------------------------------
+// Supabase runs the game; this page shows it and sends the host's button presses.
 
-let G = null; // the game, saved so a reload can resume it
-const H = { nr: null, online: new Set(), timer: null, iv: null, unsub: null, seen: new Set(), key: '' };
-const saveGame = () => G && store.set('qh_host_game', G);
-const findP = (pid) => G.players.find((p) => p.pid === pid);
-const curQ = () => G.trivia.questions[G.qi];
+let G = null; // the game as Supabase last described it
+const H = { w: null, timer: null, seen: new Set(), key: '', sig: '', busy: false, starting: false };
 
-async function hostTrivia(trivia) {
-  if (!ready) return toast('Still connecting. Try again in a moment.');
-  if (!room) return toast("Live games couldn't load. Check your connection and reload.");
-  if (!isAdmin) return toast("Only this page's owner or its editors can host. Ask them to host, then join with the PIN.");
-  store.set('qh_last_trivia', trivia);
-  G = { pin: String(100000 + Math.floor(Math.random() * 900000)), g: uid(), trivia, phase: 'lobby', qi: -1, startedAt: 0, endsAt: 0, players: [], answers: {}, out: [] };
-  saveGame();
-  startHosting();
+async function hostTrivia(t) {
+  if (!sb) return toast(OFFLINE);
+  if (H.starting) return;
+  H.starting = true;
+  try {
+    const r = await rpc('qh_create_game', { p_key: KEY, p_trivia_id: t.id });
+    store.set('qh_last_trivia', { id: t.id, title: t.title });
+    store.set('qh_host_game', { game: r.game, pin: r.pin, title: t.title });
+    hostGame(r.game);
+  } catch (e) {
+    toast(e.message);
+  } finally { H.starting = false; }
 }
 
-async function startHosting() {
+function hostGame(gameId) {
   leaveAll();
   current = 'host';
-  show(h('p', { class: 'muted' }, 'Opening the game room…'));
-  try {
-    H.nr = await room.join('qh-' + G.pin);
-  } catch {
-    toast('Could not open the game room. Try again.');
-    return homeScreen();
-  }
-  H.nr.presence({ role: 'host' }).catch(() => {});
-  H.unsub = H.nr.onPeers(onPeers, () => toast('Lost the connection to the game room.'));
-  H.iv = setInterval(broadcast, 3000); // late joiners and reconnects catch up
-  if (G.phase === 'question') schedule();
-  renderHost();
-  broadcast();
+  show(h('p', { class: 'muted dots' }, 'Opening the game'));
+  H.w = watchGame(gameId, ['changed', 'answered'], onHostState, (e, fails) => {
+    if (G && !gone(e)) { if (fails === 2) toast('The connection is shaky. Still trying…'); return; }
+    if (!gone(e) && fails < 2) return;
+    if (gone(e)) store.del('qh_host_game');
+    stopHosting();
+    show(statusCard('', "Can't open the game", e.message,
+      !gone(e) && h('button', { class: 'btn y', onClick: () => hostGame(gameId) }, 'Try again'),
+      h('button', { class: 'btn link', onClick: homeScreen }, 'Back home')));
+  });
 }
 
 function stopHosting() {
-  if (!H.nr) return;
-  clearInterval(H.iv); clearTimeout(H.timer);
-  if (H.unsub) H.unsub();
-  H.nr.leave().catch(() => {});
-  Object.assign(H, { nr: null, iv: null, timer: null, unsub: null, online: new Set(), key: '' });
+  if (H.w) H.w.stop();
+  clearTimeout(H.timer);
+  Object.assign(H, { w: null, timer: null, key: '', sig: '' });
+  G = null;
   tick = null;
 }
 
-function uniqueName(name) {
-  if (!name) return '';
-  const taken = (n) => G.players.some((p) => p.name.toLowerCase() === n.toLowerCase());
-  if (!taken(name)) return name;
-  for (let i = 2; ; i++) { const n = `${name.slice(0, 16)} ${i}`; if (!taken(n)) return n; }
-}
-
-function onPeers(ch) {
-  if (!G) return;
-  const online = new Set();
-  let changed = false;
-  for (const p of ch.peers) {
-    const pr = p.presence || {};
-    if (p.sameTab || pr.role !== 'player') continue;
-    const pid = typeof pr.pid === 'string' && /^[a-z0-9]{6,16}$/.test(pr.pid) ? pr.pid : null;
-    if (!pid) continue;
-    let pl = findP(pid);
-    if (!pl) {
-      if (G.out.includes(pid) || G.phase === 'final' || G.players.length >= 200) continue;
-      const name = uniqueName(clean(pr.name, 20));
-      if (!name) continue;
-      pl = { pid, name, by: p.by || null, score: 0, streak: 0, correct: 0, xp: 0, joined: Date.now() };
-      G.players.push(pl);
-      changed = true;
-    } else if (pl.by && p.by && pl.by !== p.by) continue; // someone else using this player's id
-    online.add(pid);
-    const a = pr.ans;
-    if (G.phase === 'question' && a && a.g === G.g && a.q === G.qi && !(pid in G.answers)
-        && Number.isInteger(a.c) && a.c >= 0 && a.c < curQ().options.length && Date.now() <= G.endsAt + 300) {
-      const ok = a.c === curQ().correct;
-      G.answers[pid] = { c: a.c, ok, pts: ok ? answerPoints(Date.now() - G.startedAt, curQ().time * 1000) : 0, bonus: 0 };
-      changed = true;
-    }
+function onHostState(s) {
+  if (current !== 'host') return;
+  if (s.role !== 'host') {
+    store.del('qh_host_game');
+    stopHosting();
+    show(statusCard('', 'Not your game', 'Only the device that opened this game can host it.', h('button', { class: 'btn y', onClick: homeScreen }, 'Back home')));
+    return;
   }
-  H.online = online;
-  if (changed) saveGame();
-  if (changed || ch.joined.length) broadcast();
-  if (G.phase === 'question' && online.size > 0 && [...online].every((id) => id in G.answers)) {
-    clearTimeout(H.timer);
-    H.timer = setTimeout(() => { if (G && G.phase === 'question') { reveal(); update(); } }, 600);
-  }
+  const sig = JSON.stringify({ ...s, now: 0, offset: 0 });
+  if (sig === H.sig) return;
+  H.sig = sig;
+  G = s;
+  G.deadline = s.ends ? s.ends - s.offset : 0;
+  if (G.ph === 'final') store.del('qh_host_game');
+  // When time runs out, ask Supabase to close the question.
+  clearTimeout(H.timer);
+  if (G.ph === 'question') H.timer = setTimeout(() => rpc('qh_tick', { p_game: G.g }).then(() => H.w && H.w.pull()).catch(() => {}), Math.max(G.deadline - Date.now(), 0) + 400);
   renderHost();
 }
 
-function schedule() {
-  clearTimeout(H.timer);
-  H.timer = setTimeout(() => { if (G && G.phase === 'question') { reveal(); update(); } }, Math.max(G.endsAt - Date.now(), 0) + 150);
-}
-function update() { saveGame(); broadcast(); renderHost(); }
-
-function showQuestion(i) {
-  G.qi = i; G.phase = 'question'; G.answers = {};
-  G.startedAt = Date.now(); G.endsAt = G.startedAt + curQ().time * 1000;
-  schedule();
-}
-function reveal() {
-  clearTimeout(H.timer);
-  for (const p of G.players) {
-    const a = G.answers[p.pid];
-    if (a && a.ok) { p.streak += 1; p.correct += 1; a.bonus = streakBonus(p.streak); p.score += a.pts + a.bonus; }
-    else p.streak = 0;
-  }
-  G.phase = 'reveal';
-}
-function finish() {
-  if (G.phase === 'question') reveal();
-  clearTimeout(H.timer);
-  for (const e of rankList(G.players)) findP(e.pid).xp = gameXp({ score: e.score, correct: e.correct, rank: e.rank });
-  G.phase = 'final';
+async function hostAct(action, player = null) {
+  if (!G || H.busy) return;
+  H.busy = true;
+  try { const s = await rpc('qh_host', { p_game: G.g, p_key: KEY, p_action: action, p_player: player }); if (H.w) H.w.set(s); }
+  catch (e) { toast(e.message); }
+  finally { H.busy = false; }
 }
 const act = {
-  start() { if (!G.players.length) return toast('Wait for at least one player to join.'); showQuestion(0); update(); },
-  skip() { if (G.phase === 'question') { reveal(); update(); } },
-  next() { if (G.qi >= G.trivia.questions.length - 1) finish(); else showQuestion(G.qi + 1); update(); },
-  end() { finish(); update(); },
-  kick(pid) { G.players = G.players.filter((p) => p.pid !== pid); delete G.answers[pid]; G.out.push(pid); update(); },
+  start() { if (!G.players.length) return toast('Wait for at least one player to join.'); hostAct('start'); },
+  skip: () => hostAct('skip'),
+  next: () => hostAct('next'),
+  end: () => hostAct('end'),
+  kick: (pid) => hostAct('kick', pid),
 };
-
-function counts() {
-  const c = curQ().options.map(() => 0);
-  for (const a of Object.values(G.answers)) c[a.c] += 1;
-  return c;
-}
-
-/** Sends every player what their screen should show. Sent again every few seconds. */
-function broadcast() {
-  if (!H.nr || !G) return;
-  const st = { g: G.g, pin: G.pin, ti: G.trivia.title, to: G.trivia.topic, ph: G.phase, qi: G.qi, n: G.trivia.questions.length, pc: G.players.length, out: G.out.slice(-40) };
-  if (G.phase === 'lobby') st.pl = G.players.slice(0, 60).map((p) => p.pid);
-  if (G.phase === 'question' || G.phase === 'reveal') {
-    const x = curQ();
-    st.q = { x: x.text, o: x.options, tm: x.time };
-    st.ms = Math.max(0, G.endsAt - Date.now());
-    st.na = Object.keys(G.answers).length;
-    if (G.phase === 'reveal') st.q.k = x.correct;
-  }
-  H.nr.emit('state', st).catch(() => {});
-  if (G.phase === 'lobby') return;
-  const board = rankList(G.players);
-  for (let i = 0; i < board.length; i += 25) {
-    const list = board.slice(i, i + 25).map((e) => {
-      const a = G.answers[e.pid];
-      return [e.pid, e.score, e.rank, a ? a.pts : 0, a ? a.bonus : 0, a ? (a.ok ? 1 : 0) : -1, e.streak, e.xp, e.name, e.correct];
-    });
-    H.nr.emit('scores', { g: G.g, qi: G.qi, ph: G.phase, list }).catch(() => {});
-  }
-}
 
 function joinUrl() { return PAGE_URL ? `${PAGE_URL}#pin-${G.pin}` : ''; }
 
@@ -764,10 +662,10 @@ function joinPanel() {
 function renderHost() {
   if (current !== 'host' || !G) return;
   $note.textContent = `PIN ${G.pin}`;
-  const key = G.phase + ':' + G.qi, fresh = key !== H.key;
+  const key = G.ph + ':' + G.qi, fresh = key !== H.key;
   H.key = key;
-  tick = G.phase === 'question' ? { endsAt: G.endsAt, time: curQ().time } : null;
-  const screen = { lobby: hostLobby, question: hostQuestion, reveal: hostReveal, final: hostFinal }[G.phase]();
+  tick = G.ph === 'question' ? { endsAt: G.deadline, time: G.q.tm } : null;
+  const screen = { lobby: hostLobby, question: hostQuestion, reveal: hostReveal, final: hostFinal }[G.ph]();
   if (fresh) screen.classList.add('enter');
   show(screen);
 }
@@ -778,14 +676,14 @@ function hostLobby() {
     joinPanel(),
     h('div', { class: 'stack' },
       h('div', { class: 'card row between' },
-        h('div', { class: 'stack-sm' }, h('div', {}, h('span', { class: 'tag' }, G.trivia.topic)), h('h1', {}, G.trivia.title), h('p', { class: 'muted' }, plural(G.trivia.questions.length, 'question'))),
+        h('div', { class: 'stack-sm' }, h('div', {}, h('span', { class: 'tag' }, G.to)), h('h1', {}, G.ti), h('p', { class: 'muted' }, plural(G.n, 'question'))),
         h('div', { style: 'text-align:right' }, h('div', { class: 'count' }, ps.length), h('p', { class: 'small muted' }, ps.length === 1 ? 'player' : 'players'))),
       h('div', { class: 'card stack' },
         h('div', { class: 'row between' }, h('h3', {}, 'Players'), ps.length > 0 && h('p', { class: 'small muted' }, 'Tap a name twice to remove it.')),
         h('div', { class: 'players' }, ps.length === 0
           ? h('div', { class: 'empty' }, h('span', { class: 'dots' }, 'Waiting for players'))
           : ps.map((p) => {
-              const b = confirmBtn('chip pchip' + (H.online.has(p.pid) ? '' : ' off') + (H.seen.has(p.pid) ? '' : ' pop'), p.name, `Remove ${p.name}?`, () => act.kick(p.pid));
+              const b = confirmBtn('chip pchip' + (p.on ? '' : ' off') + (H.seen.has(p.pid) ? '' : ' pop'), p.name, `Remove ${p.name}?`, () => act.kick(p.pid));
               b.addEventListener('animationend', () => H.seen.add(p.pid));
               return b;
             }))),
@@ -795,22 +693,22 @@ function hostLobby() {
 }
 
 function optionTile(x, i, revealed, cnt, max) {
-  return h('div', { class: 'option' + (revealed ? (i === x.correct ? ' ok' : ' dim') : '') },
+  return h('div', { class: 'option' + (revealed ? (i === x.k ? ' ok' : ' dim') : '') },
     cnt && h('span', { class: 'fill', style: `width:${max ? cnt[i] / max * 100 : 0}%` }),
-    h('span', { class: 'lt' }, revealed && i === x.correct ? '✓' : LETTERS[i]),
-    h('span', { class: 'ol' }, x.options[i]),
+    h('span', { class: 'lt' }, revealed && i === x.k ? '✓' : LETTERS[i]),
+    h('span', { class: 'ol' }, x.o[i]),
     cnt && h('span', { class: 'oc' }, cnt[i]));
 }
 
 function hostQuestion() {
-  const x = curQ();
+  const x = G.q, online = G.players.filter((p) => p.on).length;
   return h('div', {},
-    h('div', { class: 'qhead' }, h('div', { class: 'stack-sm' }, h('p', { class: 'label' }, `Question ${G.qi + 1} of ${G.trivia.questions.length}`), h('h3', {}, G.trivia.title)), timerEl(G.endsAt)),
-    h('div', { style: 'margin-top:14px' }, tbarEl(G.endsAt, x.time)),
-    h('div', { class: 'qtext' }, x.text),
-    h('div', { class: 'options' }, x.options.map((_, i) => optionTile(x, i, false))),
+    h('div', { class: 'qhead' }, h('div', { class: 'stack-sm' }, h('p', { class: 'label' }, `Question ${G.qi + 1} of ${G.n}`), h('h3', {}, G.ti)), timerEl(G.deadline)),
+    h('div', { style: 'margin-top:14px' }, tbarEl(G.deadline, x.tm)),
+    h('div', { class: 'qtext' }, x.x),
+    h('div', { class: 'options' }, x.o.map((_, i) => optionTile(x, i, false))),
     h('div', { class: 'qfoot' },
-      h('div', { class: 'answered' }, h('b', {}, Object.keys(G.answers).length), ` of ${H.online.size || G.players.length} answered`),
+      h('div', { class: 'answered' }, h('b', {}, G.na), ` of ${online || G.pc} answered`),
       h('button', { class: 'btn ghost', onClick: act.skip }, 'Skip timer')));
 }
 
@@ -825,13 +723,13 @@ function boardRows(entries, meId, showXp) {
 }
 
 function hostReveal() {
-  const x = curQ(), cnt = counts(), max = Math.max(1, ...cnt), last = G.qi >= G.trivia.questions.length - 1;
-  const board = rankList(G.players).slice(0, 5);
+  const x = G.q, cnt = G.counts || x.o.map(() => 0), max = Math.max(1, ...cnt), last = G.qi >= G.n - 1;
+  const board = G.players.slice(0, 5);
   return h('div', { class: 'stack' },
-    h('div', { class: 'qhead' }, h('p', { class: 'label' }, `Question ${G.qi + 1} of ${G.trivia.questions.length} · Answer`),
+    h('div', { class: 'qhead' }, h('p', { class: 'label' }, `Question ${G.qi + 1} of ${G.n} · Answer`),
       h('button', { class: 'btn big y', onClick: act.next }, last ? 'Final results' : 'Next question')),
-    h('div', { class: 'qtext', style: 'padding:10px 0' }, x.text),
-    h('div', { class: 'options' }, x.options.map((_, i) => optionTile(x, i, true, cnt, max))),
+    h('div', { class: 'qtext', style: 'padding:10px 0' }, x.x),
+    h('div', { class: 'options' }, x.o.map((_, i) => optionTile(x, i, true, cnt, max))),
     h('div', { class: 'card stack mt' }, h('h2', {}, 'Leaderboard'), board.length ? boardRows(board) : h('p', { class: 'muted' }, 'No players.')));
 }
 
@@ -845,52 +743,67 @@ function podium(board) {
 }
 
 function hostFinal() {
-  const board = rankList(G.players);
+  const board = G.players;
   const again = store.get('qh_last_trivia');
   return h('div', { class: 'stack' },
-    h('div', { style: 'text-align:center' }, h('p', { class: 'label' }, G.trivia.title), h('h1', {}, 'Final results')),
+    h('div', { style: 'text-align:center' }, h('p', { class: 'label' }, G.ti), h('h1', {}, 'Final results')),
     board.length ? podium(board) : h('p', { class: 'muted', style: 'text-align:center' }, 'Nobody played this time.'),
     board.length > 0 && h('div', { class: 'card stack' }, h('h2', {}, 'Leaderboard'), boardRows(board, null, true)),
     h('div', { class: 'row end' },
-      h('button', { class: 'btn ghost big', onClick: () => { store.del('qh_host_game'); G = null; homeScreen(); } }, 'Done'),
-      again && h('button', { class: 'btn big y', onClick: () => { store.del('qh_host_game'); hostTrivia(again); } }, 'Host again')));
+      h('button', { class: 'btn ghost big', onClick: homeScreen }, 'Done'),
+      again && UUID.test(again.id || '') && h('button', { class: 'btn big y', onClick: () => hostTrivia(again) }, 'Host again')));
 }
 
 // ---- playing: a player's phone -----------------------------------------------------------------------
 
-let P = null;
-const PH = { nr: null, offs: [], wait: null, key: '', lastSeen: 0, iv: null };
+let P = null; // { game, pin, st, deadline, ans, name }
+const PH = { w: null, key: '', sig: '', timer: null, busy: false };
 
 function stopPlaying() {
-  if (!PH.nr) return;
-  PH.offs.forEach((off) => off());
-  clearTimeout(PH.wait); clearInterval(PH.iv);
-  PH.nr.leave().catch(() => {});
-  Object.assign(PH, { nr: null, offs: [], wait: null, key: '', iv: null });
-  P = null; tick = null;
+  if (PH.w) PH.w.stop();
+  clearTimeout(PH.timer);
+  Object.assign(PH, { w: null, key: '', sig: '', timer: null, busy: false });
+  P = null;
+  tick = null;
 }
 
-function joinScreen(pin) {
+async function joinScreen(pin) {
   leaveAll();
   current = 'join';
   history.replaceState(null, '', '#pin-' + pin);
   const saved = store.get('qh_play_' + pin);
-  if (saved && saved.pid && saved.name) return playGame(pin, saved.pid, saved.name);
+  if (saved && UUID.test(saved.game || '')) return playGame(saved.game, pin);
+  show(statusCard('', 'Finding game…', `Looking for game ${pin}.`));
+  let found;
+  try { found = await rpc('qh_find_game', { p_pin: pin, p_key: KEY }); }
+  catch (e) {
+    if (current !== 'join') return;
+    show(statusCard('?', 'No luck', e.message,
+      e.message === OFFLINE && h('button', { class: 'btn y', onClick: () => joinScreen(pin) }, 'Try again'),
+      h('button', { class: 'btn link', onClick: homeScreen }, 'Back home')));
+    return;
+  }
+  if (current !== 'join') return;
+  if (found.joined) { store.set('qh_play_' + pin, { game: found.game }); return playGame(found.game, pin); }
   const name = h('input', { class: 'input huge', id: 'nick', style: 'letter-spacing:0', maxLength: 20, placeholder: 'Nickname', 'aria-label': 'Nickname',
     value: store.get('qh_last_name', ''), onKeydown: (e) => e.key === 'Enter' && go() });
-  function go() {
+  let joining = false;
+  async function go() {
     const n = clean(name.value, 20);
     if (!n) return toast('Type a nickname first.');
-    if (!ready) return toast('Still connecting. Try again in a moment.');
-    if (!room) return toast("Live games couldn't load. Check your connection and reload.");
-    const pid = (uid() + uid()).replace(/[^a-z0-9]/g, '').slice(0, 12);
-    store.set('qh_last_name', n);
-    store.set('qh_play_' + pin, { pid, name: n });
-    playGame(pin, pid, n);
+    if (joining) return;
+    joining = true;
+    try {
+      const r = await rpc('qh_join', { p_pin: pin, p_key: KEY, p_name: n });
+      store.set('qh_last_name', n);
+      store.set('qh_play_' + pin, { game: r.game });
+      if (current === 'join') playGame(r.game, pin);
+    } catch (e) { toast(e.message); }
+    finally { joining = false; }
   }
   show(h('div', { class: 'stack enter', style: 'max-width:560px;margin:6vh auto 0;width:100%' },
     h('div', { class: 'card stack' },
-      h('p', { class: 'label' }, `Game PIN ${pin}`),
+      h('p', { class: 'label' }, `Game PIN ${pin} · ${found.title}`),
       h('h2', {}, 'Pick your nickname'),
       h('p', { class: 'muted' }, 'This is the name everyone sees on the leaderboard.'),
       name,
@@ -899,89 +812,90 @@ function joinScreen(pin) {
   name.focus();
 }
 
-async function playGame(pin, pid, name) {
+function playGame(gameId, pin) {
   leaveAll();
   current = 'play';
   history.replaceState(null, '', '#pin-' + pin);
-  show(statusCard('', 'Joining…', `Looking for game ${pin}.`));
-  if (!room) {
-    show(statusCard('', 'Can\'t connect', "Live games couldn't load. Check your internet connection and reload the page.",
-      h('button', { class: 'btn y', onClick: homeScreen }, 'Back home')));
-    return;
-  }
-  P = { pin, pid, name, st: null, deadline: 0, scores: new Map(), skey: '', ans: null, host: null };
-  try {
-    PH.nr = await room.join('qh-' + pin);
-  } catch {
-    toast('Could not reach the game. Try again.');
-    return homeScreen();
-  }
-  PH.offs.push(PH.nr.on('state', (m) => {
-    const d = m.data;
-    if (!P || !d || d.pin !== pin || typeof d.g !== 'string') return;
-    if (P.host && m.peer !== P.host) return;
-    P.host = m.peer;
-    PH.lastSeen = Date.now();
-    clearTimeout(PH.wait);
-    const prev = P.st;
-    if (d.ph === 'question') {
-      const fresh = !prev || prev.g !== d.g || prev.qi !== d.qi || prev.ph !== 'question';
-      const target = Date.now() + (Number(d.ms) || 0);
-      if (fresh || Math.abs(target - P.deadline) > 1000) P.deadline = target;
+  show(statusCard('', 'Joining…', `Getting game ${pin}.`));
+  P = { game: gameId, pin, st: null, deadline: 0, ans: null, name: '' };
+  PH.w = watchGame(gameId, ['changed'], onPlayerState, (e, fails) => {
+    if (!P) return;
+    if (gone(e)) {
+      store.del('qh_play_' + pin);
+      stopPlaying();
+      show(statusCard('?', 'Game not found', e.message,
+        h('button', { class: 'btn y', onClick: () => joinScreen(pin) }, 'Join again'),
+        h('button', { class: 'btn link', onClick: homeScreen }, 'Back home')));
+    } else if (P.st) {
+      $note.textContent = 'Reconnecting…';
+    } else if (fails >= 3) {
+      stopPlaying();
+      show(statusCard('', "Can't connect", e.message,
+        h('button', { class: 'btn y', onClick: () => playGame(gameId, pin) }, 'Try again'),
+        h('button', { class: 'btn link', onClick: homeScreen }, 'Back home')));
     }
-    P.st = d;
-    renderPlayer();
-  }));
-  PH.offs.push(PH.nr.on('scores', (m) => {
-    const d = m.data;
-    if (!P || !d || !Array.isArray(d.list) || (P.host && m.peer !== P.host)) return;
-    const key = `${d.g}:${d.qi}:${d.ph}`;
-    if (key !== P.skey) { P.skey = key; P.scores = new Map(); }
-    for (const r of d.list) if (Array.isArray(r) && typeof r[0] === 'string') P.scores.set(r[0], r);
-    renderPlayer();
-  }));
-  PH.nr.presence({ role: 'player', pid, name }).catch(() => {});
-  PH.wait = setTimeout(() => {
-    if (P && !P.st) show(statusCard('?', 'No game found', `Nobody is hosting game ${pin} right now. Check the PIN, or ask the host to open their game.`,
-      h('button', { class: 'btn y', onClick: () => playGame(pin, pid, name) }, 'Try again'),
-      h('button', { class: 'btn link', onClick: () => { store.del('qh_play_' + pin); homeScreen(); } }, 'Back home')));
-  }, 9000);
-  PH.iv = setInterval(() => { if (P && P.st && P.st.ph !== 'final') $note.textContent = Date.now() - PH.lastSeen > 12000 ? 'Waiting for the host…' : P.name; }, 2000);
+  });
 }
 
-function answer(c) {
-  const s = P.st;
-  P.ans = { g: s.g, q: s.qi, c };
-  PH.nr.presence({ ans: P.ans }).catch(() => toast('Could not send your answer.'));
+function onPlayerState(s) {
+  if (current !== 'play' || !P) return;
+  if (!s.me || s.me.kicked) {
+    store.del('qh_play_' + P.pin);
+    stopPlaying();
+    show(statusCard('×', 'You were removed', 'The host took you out of this game.', h('button', { class: 'btn y', onClick: homeScreen }, 'Back home')));
+    return;
+  }
+  P.name = s.me.name;
+  $note.textContent = P.name;
+  const prev = P.st;
+  if (s.ph === 'question') {
+    const target = s.ends - s.offset;
+    const fresh = !prev || prev.qi !== s.qi || prev.ph !== 'question';
+    if (fresh || Math.abs(target - P.deadline) > 1000) P.deadline = target;
+  }
+  if (s.ph === 'final') store.del('qh_play_' + P.pin);
+  // A backup in case the host's page is slow: once time is up, ask Supabase to close the question.
+  clearTimeout(PH.timer);
+  if (s.ph === 'question') PH.timer = setTimeout(() => rpc('qh_tick', { p_game: s.g }).catch(() => {}), Math.max(P.deadline - Date.now(), 0) + 2500);
+  P.st = s;
+  const sig = JSON.stringify({ ...s, now: 0, offset: 0 });
+  if (sig === PH.sig) return;
+  PH.sig = sig;
   renderPlayer();
+}
+
+const myChoice = (s) => (s.me.ans != null ? s.me.ans : P.ans && P.ans.qi === s.qi ? P.ans.c : null);
+
+async function answer(c) {
+  const s = P.st;
+  if (PH.busy || myChoice(s) != null) return;
+  P.ans = { qi: s.qi, c };
+  PH.busy = true;
+  renderPlayer();
+  try {
+    await rpc('qh_answer', { p_game: s.g, p_key: KEY, p_qi: s.qi, p_choice: c });
+  } catch (e) {
+    if (P && P.ans && P.ans.qi === s.qi) P.ans = null;
+    toast(e.message);
+    renderPlayer();
+  } finally {
+    PH.busy = false;
+    if (PH.w) PH.w.pull();
+  }
 }
 
 const statusCard = (icon, big, text, ...extra) => h('div', { class: 'phone' }, h('div', { class: 'card status' },
   icon && h('div', { class: 'icon' }, icon), h('div', { class: 'big' }, big), text && h('p', { class: 'muted', style: 'font-size:18px' }, text), ...extra));
 
-/** This player's scores row; with a state, only if it belongs to that exact round. */
-function myRow(s) {
-  if (s && P.skey !== `${s.g}:${s.qi}:${s.ph}`) return null;
-  const r = P.scores.get(P.pid);
-  return r ? { score: r[1], rank: r[2], pts: r[3], bonus: r[4], res: r[5], streak: r[6], xp: r[7], correct: r[9] } : null;
-}
-function meBar(showRank) {
-  const r = myRow();
-  return h('div', { class: 'mebar' }, h('span', {}, P.name), h('span', { class: 'small muted' }, showRank && r ? `${ordinal(r.rank)} place` : ''), h('span', { class: 'sc' }, `${fmt(r ? r.score : 0)} pts`));
+function meBar(s, showRank) {
+  const r = s.me;
+  return h('div', { class: 'mebar' }, h('span', {}, P.name), h('span', { class: 'small muted' }, showRank && r.rank ? `${ordinal(r.rank)} place` : ''), h('span', { class: 'sc' }, `${fmt(r.score || 0)} pts`));
 }
 
 function renderPlayer() {
   if (current !== 'play' || !P || !P.st) return;
   const s = P.st;
-  if (Array.isArray(s.out) && s.out.includes(P.pid)) {
-    const pin = P.pin;
-    store.del('qh_play_' + pin);
-    stopPlaying();
-    show(statusCard('×', 'You were removed', 'The host took you out of this game.', h('button', { class: 'btn y', onClick: homeScreen }, 'Back home')));
-    return;
-  }
-  $note.textContent = P.name;
-  const key = `${s.g}:${s.ph}:${s.qi}:${P.ans && P.ans.q === s.qi && P.ans.g === s.g ? 'a' : ''}`, fresh = key !== PH.key;
+  const key = `${s.ph}:${s.qi}:${myChoice(s) != null ? 'a' : ''}`, fresh = key !== PH.key;
   PH.key = key;
   tick = s.ph === 'question' ? { endsAt: P.deadline, time: s.q.tm } : null;
   const screen = { lobby: playerLobby, question: playerQuestion, reveal: playerReveal, final: playerFinal }[s.ph];
@@ -992,10 +906,9 @@ function renderPlayer() {
 }
 
 function playerLobby(s) {
-  const inList = !Array.isArray(s.pl) || s.pl.includes(P.pid) || s.pc > s.pl.length;
   return h('div', { class: 'phone' },
     h('div', { class: 'card y status' },
-      h('p', { class: 'label', style: 'color:#3d3d38' }, inList ? "You're in!" : 'Joining…'),
+      h('p', { class: 'label', style: 'color:#3d3d38' }, "You're in!"),
       h('div', { class: 'big' }, P.name),
       h('p', { style: 'font-weight:700' }, "Look for your name on the host's screen.")),
     h('div', { class: 'card stack-sm', style: 'text-align:center' },
@@ -1005,13 +918,13 @@ function playerLobby(s) {
 }
 
 function playerQuestion(s) {
-  const answered = P.ans && P.ans.g === s.g && P.ans.q === s.qi;
-  if (answered) return h('div', { class: 'phone' }, meBar(s.qi > 0),
+  const mine = myChoice(s);
+  if (mine != null) return h('div', { class: 'phone' }, meBar(s, s.qi > 0),
     h('div', { class: 'card status' }, h('p', { class: 'label' }, 'Answer locked in'),
-      h('div', { class: 'option' }, h('span', { class: 'lt' }, LETTERS[P.ans.c]), h('span', { class: 'ol' }, s.q.o[P.ans.c])),
+      h('div', { class: 'option' }, h('span', { class: 'lt' }, LETTERS[mine]), h('span', { class: 'ol' }, s.q.o[mine])),
       h('p', { class: 'dots', style: 'font-weight:800' }, 'Waiting for everyone else')));
   const up = secondsLeft(P.deadline) === 0;
-  return h('div', { class: 'phone' }, meBar(s.qi > 0),
+  return h('div', { class: 'phone' }, meBar(s, s.qi > 0),
     h('div', { class: 'qhead' }, h('p', { class: 'label' }, `Question ${s.qi + 1} of ${s.n}`), timerEl(P.deadline)),
     tbarEl(P.deadline, s.q.tm),
     h('div', { class: 'qtext' }, s.q.x),
@@ -1020,17 +933,15 @@ function playerQuestion(s) {
 }
 
 function playerReveal(s) {
-  const r = myRow(s);
-  const mine = P.ans && P.ans.g === s.g && P.ans.q === s.qi ? P.ans.c : null;
-  const answered = r ? r.res !== -1 : mine != null;
-  const right = r ? r.res === 1 : mine === s.q.k;
+  const r = s.me;
+  const answered = r.res !== -1, right = r.res === 1;
   const head = !answered ? block('⏱', "Time's up", "You didn't answer this one.")
-    : right ? block('✓', 'Correct!', r ? `+${fmt(r.pts)} points${r.bonus ? ` · +${fmt(r.bonus)} streak bonus` : ''}` : 'Adding up points…', true)
+    : right ? block('✓', 'Correct!', `+${fmt(r.pts)} points${r.bonus ? ` · +${fmt(r.bonus)} streak bonus` : ''}`, true)
     : block('✗', 'Not quite', 'No points this time.');
-  return h('div', { class: 'phone' }, meBar(true), head,
+  return h('div', { class: 'phone' }, meBar(s, true), head,
     h('div', { class: 'card stack-sm' }, h('p', { class: 'label' }, 'Right answer'),
       h('div', { class: 'option ok' }, h('span', { class: 'lt' }, '✓'), h('span', { class: 'ol' }, s.q.o[s.q.k]))),
-    r && h('div', { class: 'card inv status', style: 'padding:22px' },
+    h('div', { class: 'card inv status', style: 'padding:22px' },
       h('p', { class: 'label', style: 'color:var(--y)' }, 'Your place'),
       h('div', { class: 'big' }, ordinal(r.rank)),
       h('p', {}, `${fmt(r.score)} points${r.streak >= 2 ? ` · ${r.streak} in a row` : ''}`)));
@@ -1038,21 +949,13 @@ function playerReveal(s) {
 const block = (icon, big, text, good) => h('div', { class: 'card status pop' + (good ? ' y' : '') },
   h('div', { class: 'icon' }, icon), h('div', { class: 'big' }, big), h('p', { style: 'font-weight:700;font-size:18px' }, text));
 
-const xpBefore = {};
 function playerFinal(s) {
-  const r = myRow(s);
-  if (!r) return statusCard('', 'Final results', 'Adding up the scores…');
-  store.del('qh_play_' + P.pin);
-  const p = profile(), key = `${s.g}:${P.pid}`;
-  if (!p.awarded.includes(key)) {
-    xpBefore[key] = p.xp;
-    p.xp += r.xp; p.games += 1; p.awarded = [...p.awarded.slice(-50), key];
-    store.set('qh_profile', p);
-  }
-  const start = xpBefore[key] ?? p.xp - r.xp, lvl = levelInfo(p.xp), up = levelInfo(start).level < lvl.level;
-  const bar = h('div', { style: `width:${up ? 0 : levelInfo(start).pct}%` });
+  const r = s.me;
+  // Supabase has already added this game's XP to your total.
+  const total = r.pxp || 0, before = Math.max(0, total - r.xp);
+  const lvl = levelInfo(total), up = levelInfo(before).level < lvl.level;
+  const bar = h('div', { style: `width:${up ? 0 : levelInfo(before).pct}%` });
   requestAnimationFrame(() => requestAnimationFrame(() => (bar.style.width = lvl.pct + '%')));
-  const board = [...P.scores.values()].map((x) => ({ pid: x[0], score: x[1], rank: x[2], xp: x[7], name: x[8] })).sort((a, b) => a.rank - b.rank);
   return h('div', { class: 'phone' },
     h('div', { class: 'card status' + (r.rank <= 3 ? ' y' : '') },
       h('div', { class: 'icon' }, { 1: '🏆', 2: '🥈', 3: '🥉' }[r.rank] || '★'),
@@ -1064,8 +967,8 @@ function playerFinal(s) {
       h('div', { class: 'xpbig' }, `+${fmt(r.xp)} XP`),
       up && h('span', { class: 'tag pop' }, `Level up! You're now level ${lvl.level}`),
       h('div', { class: 'lvl' }, bar),
-      h('p', { class: 'small muted' }, `Level ${lvl.level} · ${fmt(lvl.into)} / ${XP_PER_LEVEL} XP to level ${lvl.level + 1} · ${fmt(p.xp)} XP total`)),
-    h('div', { class: 'card stack' }, h('h2', {}, 'Leaderboard'), boardRows(board, P.pid, true)),
+      h('p', { class: 'small muted' }, `Level ${lvl.level} · ${fmt(lvl.into)} / ${XP_PER_LEVEL} XP to level ${lvl.level + 1} · ${fmt(total)} XP total`)),
+    h('div', { class: 'card stack' }, h('h2', {}, 'Leaderboard'), boardRows(s.players || [], r.pid, true)),
     h('button', { class: 'btn big wide', onClick: homeScreen }, 'Done'));
 }
 
@@ -1074,11 +977,7 @@ function playerFinal(s) {
 document.getElementById('logo').addEventListener('click', homeScreen);
 function route() {
   const m = /^#pin-(\d{6})$/.exec(location.hash);
-  if (m && !(P && P.pin === m[1])) {
-    const go = () => joinScreen(m[1]);
-    if (ready) go(); else { current = 'wait'; show(h('p', { class: 'muted' }, 'Connecting…')); const t = setInterval(() => { if (ready) { clearInterval(t); go(); } }, 150); }
-    return true;
-  }
+  if (m && !(P && P.pin === m[1])) { joinScreen(m[1]); return true; }
   return false;
 }
 window.addEventListener('hashchange', route);

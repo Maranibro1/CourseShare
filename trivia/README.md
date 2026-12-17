@@ -86,24 +86,41 @@ do). There's also a `Dockerfile` for hosts that run containers (Fly.io, Railway,
 a VPS). Run just one copy of the server: games live in its memory, and
 they're forgotten after 3 idle hours or when it restarts.
 
-## Vercel version (`web/`)
+## Vercel version (`web/`), with everything in Supabase
 
 Vercel runs code in short-lived functions that can't hold a live game in
-memory, so `web/` is a version for Vercel: one static page, the same game, with
-the live connection running over [Supabase Realtime](https://supabase.com/docs/guides/realtime)
-(the host's page broadcasts each screen; players' pages publish their name and
-answer as presence). It uses the repository's existing Supabase project and its
-publishable key, which is meant to be public, and needs no database tables.
-Anyone with the link can host or join.
+memory, so `web/` is a version for Vercel: one static page, with all the data
+in the repository's Supabase project:
+
+- **Tables** (`qh_` prefix, next to the `kazi_` ones): `qh_profiles` (one per
+  device, with its XP), `qh_trivias` (ready-made and saved trivias),
+  `qh_games`, `qh_players` and `qh_answers`. The SQL is in
+  [`supabase/migrations/`](supabase/migrations).
+- **Closed tables, open functions.** Row level security is on with no
+  policies, so the publishable key can't read or write the tables. The page
+  calls `qh_*` database functions instead (`qh_create_game`, `qh_find_game`,
+  `qh_join`, `qh_answer`, `qh_host`, `qh_state`, `qh_library`,
+  `qh_save_trivia`, `qh_top`, ...). They check a random secret key each device
+  keeps in its browser (only its SHA-256 hash is stored), so only the host can
+  run their game and only you can edit your trivias.
+- **Scoring happens in the database**, from the database's clock, so players
+  can't fake points. The right answer isn't sent until the question closes.
+- **Live updates:** the functions ping the game's Realtime channel
+  (`realtime.send`), and each screen then fetches its state. Screens also check
+  every few seconds in case a ping is missed.
+- **Joining:** the PIN is looked up in `qh_games` before asking for a
+  nickname. Reopening the link on the same device puts you back in your place.
+- An all-time **Top players** board on the home page ranks devices by XP.
 
 Deploy it on Vercel with **Root Directory** `trivia/web` and no build step
 (Framework: Other). `supabase.js` (supabase-js 2.120.1) and `qrcode.js`
-(qrcode-generator 1.4.4) are copied in so the page doesn't depend on outside
-script hosts.
+(qrcode-generator 1.4.4) are copied in as fallbacks in case jsDelivr is
+unreachable.
 
-With no server to referee, a determined player could forge messages; players
-trust only the first host they hear in a game, which is fine for friendly
-games. Supabase's free plan allows about 200 people connected at once.
+XP belongs to a device (its browser storage), not an account: clearing site
+data starts a new profile. Unfinished drafts in the editor stay in the browser
+until you press Save. Supabase's free plan allows about 200 people connected to
+Realtime at once.
 
 ## Tests
 
