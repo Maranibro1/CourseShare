@@ -12,23 +12,27 @@ screen; everyone else joins on their phone with a **6-digit game PIN**, a
   3. Your questions: each one has 2 to 4 options. Tap the letter of the right
      one, and pick how long players get (10, 20, 30 or 60 seconds).
 
-  Trivias you make are saved in your browser under **Your trivias**, so you can
-  host them again or edit them later. A half-finished trivia is kept as a draft.
+  Trivias you make are saved under **Your trivias**, so you can host them again
+  or edit them later. A half-finished trivia is kept as a draft. (In the Vercel
+  version both live in Supabase.)
 - **Or use a ready-made trivia.** Twelve come built in, 15 questions each:
   General Knowledge, Science Starter, Around the World, Football Fever,
   Tech & Internet, Kenya & East Africa, World History, Animals & Nature,
   Space & Stars, Movies & Music, Food & Drink, and Maths & Logic. Host one as it is, or edit a copy. Add more in `library.js`
   (mark the right option with a leading `*`). The library preview ticks each
   right answer ✓.
-- **Choose how to play.** After you pick or make a trivia, choose
-  **Everyone on their own phone** (online, with a PIN) or **Pass one phone
-  around** (Vercel version). In the one-phone mode you type in 2 to 8 player
-  names. The app tells you who to pass the phone to, and each player answers on
-  their own turn with the timer running; the order moves round one place each
-  question. After everyone has answered, the whole group sees the right answer,
-  who got it, and the leaderboard. The end has a podium, XP and levels (saved
-  per name on that phone), and the answers for every question. A reload picks
-  the game back up, and once the page is open it needs no internet.
+- **Play on one phone** (Vercel version). Tap **Play on one phone** on the home
+  page, pick a trivia (or make one), and type in 2 to 8 names. Players take
+  turns in that order on every question: the app says who to hand the phone
+  to, that player taps "start my turn", and the timer runs. After everyone has
+  answered, the group sees the right answer and the scores. The end shows the
+  winner, a podium, the final scores and every answer. The game is kept in
+  Supabase, so a reload (or another visit) can resume it. From a trivia's page
+  you can also pick **Play this trivia** and choose between this and
+  everyone on their own phone.
+- **The host can play too** (Vercel version). In the lobby, type a nickname
+  under "Want to play too?" and you're in the game. You tap your answers on the
+  host screen; the right answer stays hidden until each question closes.
 - **Invite players.** The lobby shows the game PIN, a join link with a Copy
   button, and a QR code. Players appear on the host's screen as they join; tap a
   name to remove someone.
@@ -46,9 +50,10 @@ screen; everyone else joins on their phone with a **6-digit game PIN**, a
   the host sees how many got each one right, and each player sees what they
   picked.
 - **XP and the final leaderboard.** At the end there's a podium and a full
-  leaderboard. Everyone earns XP: 25 for playing, 10 per right answer, 1 per 20
-  points, and a podium bonus (150 / 100 / 50). Each phone keeps its player's
-  total XP and level (300 XP per level) between games.
+  leaderboard. Everyone earns XP for that game: 25 for playing, 10 per right
+  answer, 1 per 20 points, and a podium bonus (150 / 100 / 50). In the Vercel
+  version the end screen shows only that game: no totals, levels or
+  achievements from earlier games, and no all-time board on the home page.
 
 ## Run it
 
@@ -111,14 +116,15 @@ memory, so `web/` is a version for Vercel: one static page, with all the data
 in the repository's Supabase project:
 
 - **Tables** (`qh_` prefix, next to the `kazi_` ones): `qh_profiles` (one per
-  device, with its XP), `qh_trivias` (ready-made and saved trivias),
-  `qh_games`, `qh_players` and `qh_answers`. The SQL is in
+  device: its name, draft and last one-phone player names), `qh_trivias`
+  (ready-made and saved trivias), `qh_games`, `qh_players` and `qh_answers`
+  for online games, and `qh_local_games` for one-phone games. The SQL is in
   [`supabase/migrations/`](supabase/migrations).
 - **Closed tables, open functions.** Row level security is on with no
   policies, so the publishable key can't read or write the tables. The page
   calls `qh_*` database functions instead (`qh_create_game`, `qh_find_game`,
   `qh_join`, `qh_answer`, `qh_host`, `qh_state`, `qh_library`,
-  `qh_save_trivia`, `qh_top`, ...). They check a random secret key each device
+  `qh_save_trivia`, `qh_local_start`, `qh_local_answer`, `qh_save_draft`, ...). They check a random secret key each device
   keeps in its browser (only its SHA-256 hash is stored), so only the host can
   run their game and only you can edit your trivias.
 - **Scoring happens in the database**, from the database's clock, so players
@@ -128,7 +134,11 @@ in the repository's Supabase project:
   every few seconds in case a ping is missed.
 - **Joining:** the PIN is looked up in `qh_games` before asking for a
   nickname. Reopening the link on the same device puts you back in your place.
-- An all-time **Top players** board on the home page ranks devices by XP.
+- **One-phone games** are scored in the database too: the clock starts when a
+  player taps "start my turn" and stops when their answer arrives.
+- **Picking up where you left off:** `qh_me` tells the home page about a game
+  you're hosting, an unfinished one-phone game, your draft and your last names.
+  The only thing the browser keeps is its device key.
 
 **Live:** https://quizhive-ashy.vercel.app (Vercel project `quizhive`).
 
@@ -141,9 +151,8 @@ step (Framework: Other); then every push redeploys. `supabase.js` (supabase-js 2
 (qrcode-generator 1.4.4) are copied in as fallbacks in case jsDelivr is
 unreachable.
 
-XP belongs to a device (its browser storage), not an account: clearing site
-data starts a new profile. Unfinished drafts in the editor stay in the browser
-until you press Save. Supabase's free plan allows about 200 people connected to
+Everything belongs to a device (its key in browser storage), not an account:
+clearing site data starts a new profile. Supabase's free plan allows about 200 people connected to
 Realtime at once.
 
 ## Tests
