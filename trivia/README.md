@@ -20,6 +20,15 @@ screen; everyone else joins on their phone with a **6-digit game PIN**, a
   Space & Stars, Movies & Music, Food & Drink, and Maths & Logic. Host one as it is, or edit a copy. Add more in `library.js`
   (mark the right option with a leading `*`). The library preview ticks each
   right answer ✓.
+- **Choose how to play.** After you pick or make a trivia, choose
+  **Everyone on their own phone** (online, with a PIN) or **Pass one phone
+  around** (Vercel version). In the one-phone mode you type in 2 to 8 player
+  names. The app tells you who to pass the phone to, and each player answers on
+  their own turn with the timer running; the order moves round one place each
+  question. After everyone has answered, the whole group sees the right answer,
+  who got it, and the leaderboard. The end has a podium, XP and levels (saved
+  per name on that phone), and the answers for every question. A reload picks
+  the game back up, and once the page is open it needs no internet.
 - **Invite players.** The lobby shows the game PIN, a join link with a Copy
   button, and a QR code. Players appear on the host's screen as they join; tap a
   name to remove someone.

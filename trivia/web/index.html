@@ -301,6 +301,7 @@ let current = '';
 function leaveAll() {
   stopHosting();
   stopPlaying();
+  stopLocal();
 }
 
 // ---- home ---------------------------------------------------------------------------
@@ -316,12 +317,13 @@ function homeScreen() {
   const meLine = h('p', { class: 'small muted' });
   const topBox = h('div', { class: 'card stack' }, h('h2', {}, 'Top players'), h('p', { class: 'muted dots' }, 'Loading'));
   const saved = store.get('qh_host_game');
+  const local = store.get('qh_local_game');
   show(h('div', { class: 'stack enter' },
     h('section', { class: 'hero' },
       h('div', { class: 'card y' },
         h('p', { class: 'label', style: 'color:#3d3d38' }, 'Live trivia for any room'),
         h('h1', {}, 'Ask. Answer. ', h('span', { class: 'mark' }, 'Climb.')),
-        h('p', { style: 'font-size:18px;font-weight:600' }, 'Build your own trivia or pick a ready-made one. Players join on their phones with a PIN, link or QR code, race the clock, earn XP and fight for the top of the leaderboard.'),
+        h('p', { style: 'font-size:18px;font-weight:600' }, 'Build your own trivia or pick a ready-made one. Players join on their phones with a PIN, link or QR code, or pass one phone around. Race the clock, earn XP and fight for the top of the leaderboard.'),
         h('div', { class: 'row' },
           h('button', { class: 'btn big', onClick: createChoice }, 'Host a trivia'),
           h('button', { class: 'btn big ghost', onClick: libraryScreen }, 'Browse ready-made'))),
@@ -336,11 +338,16 @@ function homeScreen() {
       h('div', { class: 'row' },
         h('button', { class: 'btn link', style: 'color:inherit', onClick: () => { store.del('qh_host_game'); homeScreen(); } }, 'Forget it'),
         h('button', { class: 'btn y', onClick: () => hostGame(saved.game) }, 'Resume'))),
+    local && local.players && local.phase !== 'final' && h('div', { class: 'card inv row between' },
+      h('div', { class: 'stack-sm' }, h('p', { class: 'label', style: 'color:var(--y)' }, 'Game on this phone'), h('h3', {}, `${local.t.title} · ${local.players.map((p) => p.name).join(', ')}`)),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn link', style: 'color:inherit', onClick: () => { store.del('qh_local_game'); homeScreen(); } }, 'Forget it'),
+        h('button', { class: 'btn y', onClick: () => { L = local; renderLocal(); } }, 'Resume'))),
     !sb && h('p', { class: 'notice' }, OFFLINE),
     topBox,
     h('section', { class: 'steps' },
       step(1, 'Make it', 'Name your trivia, pick a topic, then write questions with 2 to 4 options each.'),
-      step(2, 'Invite', 'Share the game PIN, the link or the QR code. Everyone joins from their own phone.'),
+      step(2, 'Invite', 'Share the game PIN, the link or the QR code so everyone joins from their own phone. Or pass one phone around.'),
       step(3, 'Play', 'Fast right answers score more. Streaks add bonus points. Everyone earns XP at the end.'))));
   rpc('qh_me', { p_key: KEY }).then((p) => {
     if (p.games > 0) meLine.textContent = `You're level ${levelInfo(p.xp).level} with ${fmt(p.xp)} XP from ${plural(p.games, 'game')}.`;
@@ -474,9 +481,10 @@ function editor(draft) {
     try {
       const t = await saveTrivia(final());
       draft.id = t.id;
-      if (thenHost) { store.del('qh_draft'); hostTrivia(t); }
+      if (thenHost) { store.del('qh_draft'); modeChoice(t); }
       else { save(); toast('Saved to your trivias.'); }
     } catch (e) {
+      if (thenHost && e.message === OFFLINE) { modeChoice(final()); return; } // no internet: you can still pass one phone around
       errLine.textContent = e.message;
       toast(e.message);
     } finally { saving = false; }
@@ -500,7 +508,7 @@ function editor(draft) {
       h('span', { class: 'grow' }),
       h('span', { class: 'small muted' }, plural(draft.questions.length, 'question')),
       h('button', { class: 'btn ghost', onClick: () => store_(false) }, 'Save'),
-      h('button', { class: 'btn y', onClick: () => store_(true) }, 'Save & host'))));
+      h('button', { class: 'btn y', onClick: () => store_(true) }, 'Save & play'))));
 }
 
 // ---- library ---------------------------------------------------------------------------------
@@ -546,7 +554,7 @@ function preview(t, own) {
       h('h1', {}, t.title),
       h('p', { style: 'font-weight:700' }, plural(t.questions.length, 'question')),
       h('div', { class: 'row' },
-        h('button', { class: 'btn big', style: 'background:#111;color:#fff;border-color:#111', onClick: () => hostTrivia(t) }, 'Host this trivia'),
+        h('button', { class: 'btn big', style: 'background:#111;color:#fff;border-color:#111', onClick: () => modeChoice(t) }, 'Play this trivia'),
         h('button', { class: 'btn big', style: 'background:#fff;color:#111;border-color:#111', onClick: () => editor(copy()) }, own ? 'Edit' : 'Edit a copy'),
         own && confirmBtn('btn link', 'Delete', 'Tap again to delete', del))),
     h('p', { class: 'small muted' }, 'Right answers are ticked ✓ and shown in yellow. Players only see them after each question.'),
@@ -1005,6 +1013,231 @@ function playerFinal(s) {
     h('div', { class: 'card stack' }, h('h2', {}, 'Leaderboard'), boardRows(s.players || [], r.pid, true)),
     reviewList(s.review, true),
     h('button', { class: 'btn big wide', onClick: homeScreen }, 'Done'));
+}
+
+// ---- play on one phone: pass the phone around --------------------------------------------------------
+// No PINs and no internet needed once the page is open: the game lives on this phone. Each player takes
+// a turn with the phone, then everyone looks at the answer and the leaderboard together.
+
+const MAX_LOCAL = 8;
+let L = null; // { t, players: [{ name, score, correct, streak, picks: [{ c, pts, bonus }] }], qi, turn, phase, endsAt, xpDone }
+const LT = { timer: null, shownAt: 0 };
+
+function stopLocal() { clearTimeout(LT.timer); LT.timer = null; if (current.startsWith('local')) tick = null; }
+const saveLocal = () => L && store.set('qh_local_game', L);
+/** The order players take the phone in for question qi: it moves one along each question, so nobody always goes first. */
+const turnOrder = (qi) => L.players.map((_, i) => (i + qi) % L.players.length);
+const curPlayer = () => L.players[turnOrder(L.qi)[L.turn]];
+
+/** Pick how to play a trivia: on everyone's own phone (online), or passing one phone around. */
+function modeChoice(t) {
+  leaveAll();
+  current = 'mode';
+  const online = UUID.test(t.id || '');
+  show(h('div', { class: 'stack enter' },
+    h('div', { class: 'stack-sm' }, h('p', { class: 'label' }, t.title), h('h1', {}, 'How are you playing?')),
+    h('div', { class: 'choices' },
+      h('button', { class: 'card choice', 'data-mode': 'online', disabled: !online || !sb, onClick: () => hostTrivia(t) },
+        h('span', { class: 'ic' }, '▦'), h('h2', {}, 'Everyone on their own phone'),
+        h('p', { class: 'muted' }, online && sb
+          ? 'This screen shows the questions. Players join with a PIN, link or QR code and answer on their own phones.'
+          : "Needs the internet to save your trivia first. You can still pass one phone around.")),
+      h('button', { class: 'card choice inv', 'data-mode': 'local', onClick: () => localSetup(t) },
+        h('span', { class: 'ic' }, '⇄'), h('h2', {}, 'Pass one phone around'),
+        h('p', { style: 'opacity:.75' }, "Multiplayer on one device. Add everyone's names, then take turns answering. We keep score and rank you all."))),
+    h('button', { class: 'btn link', style: 'align-self:flex-start', onClick: libraryScreen }, 'Back')));
+}
+
+/** Who's playing: 2 to 8 names. */
+function localSetup(t, names) {
+  leaveAll();
+  current = 'local-setup';
+  names = names || (store.get('qh_local_names') || []).slice(0, MAX_LOCAL);
+  while (names.length < 2) names.push('');
+  const list = h('div', { class: 'stack-sm' });
+  const err = h('p', { class: 'err', role: 'alert' });
+  function render() {
+    list.replaceChildren(...names.map((n, i) => h('div', { class: 'row', style: 'flex-wrap:nowrap' },
+      h('span', { class: 'num' }, i + 1),
+      h('input', { class: 'input', 'data-player': true, maxLength: 20, placeholder: `Player ${i + 1}`, value: n, 'aria-label': `Player ${i + 1} name`,
+        onInput: (e) => (names[i] = e.target.value),
+        onKeydown: (e) => { if (e.key === 'Enter') { if (i === names.length - 1 && names.length < MAX_LOCAL) add(); else start(); } } }),
+      h('button', { class: 'ib', 'aria-label': `Remove player ${i + 1}`, disabled: names.length <= 2, onClick: () => { names.splice(i, 1); render(); } }, '×'))));
+    addBtn.disabled = names.length >= MAX_LOCAL;
+    countEl.textContent = `${names.length} of ${MAX_LOCAL} players`;
+  }
+  function add() { names.push(''); render(); list.querySelectorAll('input')[names.length - 1].focus(); }
+  function start() {
+    const clean_ = names.map((n) => clean(n, 20));
+    if (clean_.some((n) => !n)) { err.textContent = 'Give every player a name, or remove the empty ones.'; return; }
+    const seen = new Set();
+    for (const n of clean_) { if (seen.has(n.toLowerCase())) { err.textContent = `Two players are called "${n}". Give each player a different name.`; return; } seen.add(n.toLowerCase()); }
+    store.set('qh_local_names', clean_);
+    L = { t: { title: t.title, topic: t.topic, id: t.id || null, questions: t.questions },
+      players: clean_.map((name) => ({ name, score: 0, correct: 0, streak: 0, picks: [] })), qi: 0, turn: 0, phase: 'handoff', endsAt: 0, xpDone: false };
+    saveLocal();
+    renderLocal();
+  }
+  const addBtn = h('button', { class: 'btn ghost', onClick: add }, '+ Add player');
+  const countEl = h('span', { class: 'small muted' });
+  render();
+  show(h('div', { class: 'stack enter', style: 'max-width:640px;margin:0 auto;width:100%' },
+    h('div', { class: 'stack-sm' }, h('p', { class: 'label' }, `${t.title} · ${plural(t.questions.length, 'question')}`), h('h1', {}, "Who's playing?")),
+    h('p', { class: 'muted', style: 'font-size:18px' }, `Add 2 to ${MAX_LOCAL} players. You'll pass the phone around: each player answers on their own turn, then you all see the answer and the leaderboard.`),
+    h('div', { class: 'card stack' }, list, h('div', { class: 'row between' }, addBtn, countEl)),
+    err,
+    h('div', { class: 'row between' },
+      h('button', { class: 'btn link', onClick: () => modeChoice(t) }, 'Back'),
+      h('button', { class: 'btn big y', onClick: start }, 'Start game'))));
+  const first = list.querySelector('input'); if (first && !first.value) first.focus();
+}
+
+function renderLocal() {
+  stopLocal();
+  if (!L) return homeScreen();
+  current = 'local-' + L.phase;
+  if (L.phase === 'question') {
+    if (Date.now() >= L.endsAt) return localPick(null);
+    LT.timer = setTimeout(() => localPick(null), L.endsAt - Date.now() + 50);
+  }
+  show(({ handoff: localHandoff, question: localQuestion, reveal: localReveal, final: localFinal })[L.phase]());
+  window.scrollTo(0, 0);
+}
+
+const localTop = (extra) => h('div', { class: 'mebar' },
+  h('b', {}, L.t.title), h('span', { class: 'small muted' }, `Question ${L.qi + 1} of ${L.t.questions.length}`), extra || h('span'));
+
+/** "Pass the phone to …": the next player takes the phone before the question shows. */
+function localHandoff() {
+  const p = curPlayer(), order = turnOrder(L.qi), done = L.turn;
+  const x = L.t.questions[L.qi];
+  return h('div', { class: 'phone' }, localTop(),
+    done > 0 && h('p', { class: 'tag pop', style: 'align-self:center' }, `✓ ${L.players[order[done - 1]].name}'s answer is locked in`),
+    h('div', { class: 'card y status pop', style: 'padding:34px 22px' },
+      h('p', { class: 'label', style: 'color:#3d3d38' }, 'Pass the phone to'),
+      h('div', { class: 'big', style: 'font-size:clamp(40px,11vw,64px);word-break:break-word' }, p.name),
+      h('p', { style: 'font-weight:700' }, `No peeking, everyone else! ${x.time} seconds once you start.`)),
+    h('button', { class: 'btn big wide', 'data-ready': true, onClick: () => {
+      L.phase = 'question'; L.endsAt = Date.now() + x.time * 1000; saveLocal(); renderLocal();
+    } }, `I'm ${p.name}, show the question`),
+    h('div', { class: 'card stack-sm' }, h('p', { class: 'label' }, 'This question'),
+      h('div', { class: 'row', style: 'gap:8px' }, order.map((pi, k) => h('span', { class: 'tag', style: k < done ? '' : k === done ? 'background:var(--ink);color:var(--bg)' : 'opacity:.55' },
+        `${k < done ? '✓ ' : ''}${L.players[pi].name}`)))),
+    h('button', { class: 'btn link', style: 'align-self:center', onClick: () => { if (confirm('Quit this game? The scores will be lost.')) { store.del('qh_local_game'); L = null; homeScreen(); } } }, 'Quit game'));
+}
+
+function localQuestion() {
+  const p = curPlayer(), x = L.t.questions[L.qi];
+  tick = { endsAt: L.endsAt, time: x.time };
+  LT.shownAt = Date.now();
+  return h('div', { class: 'phone' },
+    h('div', { class: 'mebar' }, h('b', {}, p.name), h('span', { class: 'small muted' }, `Question ${L.qi + 1} of ${L.t.questions.length}`), h('span', { class: 'pts' }, `${fmt(p.score)} pts`)),
+    h('div', { class: 'qhead' }, h('p', { class: 'label' }, `${p.name}'s turn`), timerEl(L.endsAt)),
+    tbarEl(L.endsAt, x.time),
+    h('div', { class: 'qtext' }, x.text),
+    h('div', { class: 'options' }, x.options.map((o, i) => h('button', { class: 'option', 'data-answer': true, onClick: () => localPick(i) },
+      h('span', { class: 'lt' }, LETTERS[i]), h('span', { class: 'ol' }, o)))));
+}
+
+/** Scores the current player's pick (null when time ran out), then moves to the next player or the answer. */
+function localPick(c) {
+  if (!L || L.phase !== 'question') return;
+  if (c != null && Date.now() - (LT.shownAt || 0) < 400) return; // a double tap on "show the question" shouldn't pick an answer
+  const p = curPlayer(), x = L.t.questions[L.qi];
+  const limit = x.time * 1000, elapsed = limit - Math.max(0, L.endsAt - Date.now());
+  const right = c != null && c === x.correct;
+  const pts = right ? Math.round(1000 * (1 - Math.min(Math.max(elapsed / limit, 0), 1) / 2)) : 0;
+  p.streak = right ? p.streak + 1 : 0;
+  const bonus = right && p.streak >= 2 ? Math.min((p.streak - 1) * 100, 500) : 0;
+  p.score += pts + bonus;
+  if (right) p.correct += 1;
+  p.picks[L.qi] = { c, pts, bonus };
+  L.turn += 1;
+  L.phase = L.turn >= L.players.length ? 'reveal' : 'handoff';
+  saveLocal();
+  renderLocal();
+}
+
+/** Ranked players: ties share a place. */
+function localBoard() {
+  const list = L.players.map((p, i) => ({ pid: i, name: p.name, score: p.score, streak: p.streak, correct: p.correct, xp: p.xp || 0 }));
+  list.sort((a, b) => b.score - a.score || a.pid - b.pid);
+  list.forEach((e) => (e.rank = 1 + list.filter((o) => o.score > e.score).length));
+  return list;
+}
+
+function localReveal() {
+  const x = L.t.questions[L.qi], q = { x: x.text, o: x.options, k: x.correct };
+  const cnt = x.options.map((_, i) => L.players.filter((p) => p.picks[L.qi] && p.picks[L.qi].c === i).length);
+  const last = L.qi >= L.t.questions.length - 1;
+  const next = () => {
+    if (last) { L.phase = 'final'; } else { L.qi += 1; L.turn = 0; L.phase = 'handoff'; }
+    saveLocal(); renderLocal();
+  };
+  return h('div', { class: 'stack enter' },
+    h('div', { class: 'qhead' }, h('p', { class: 'label' }, `Question ${L.qi + 1} of ${L.t.questions.length} · Everyone look!`),
+      h('button', { class: 'btn big y', onClick: next }, last ? 'Final results' : 'Next question')),
+    h('div', { class: 'qtext', style: 'padding:6px 0' }, x.text),
+    rightAnswer(q, cnt[x.correct], L.players.length),
+    h('div', { class: 'options' }, x.options.map((_, i) => optionTile(q, i, true, cnt, Math.max(1, ...cnt)))),
+    h('div', { class: 'card stack' }, h('h2', {}, 'Who got it?'),
+      h('div', { class: 'board' }, L.players.map((p) => {
+        const a = p.picks[L.qi], ok = a && a.c === x.correct;
+        return h('div', { class: 'brow' + (ok ? ' me' : '') },
+          h('span', { class: 'rk' }, ok ? '✓' : '✗'),
+          h('span', {}, p.name),
+          h('span', { class: 'small', style: 'opacity:.75' }, a && a.c != null ? `Picked ${LETTERS[a.c]}: ${x.options[a.c]}` : "Time's up"),
+          h('span', { class: 'pts' }, ok ? `+${fmt(a.pts + a.bonus)}` : '0'));
+      }))),
+    h('div', { class: 'card stack' }, h('h2', {}, 'Leaderboard'), boardRows(localBoard())));
+}
+
+/** XP is kept on this phone, per player name, so levels carry over between games here. */
+function localAwardXp(board) {
+  if (L.xpDone) return;
+  const book = store.get('qh_local_xp') || {};
+  for (const e of board) {
+    const p = L.players[e.pid];
+    p.xp = 25 + p.correct * 10 + Math.floor(p.score / 20) + ({ 1: 150, 2: 100, 3: 50 }[e.rank] || 0);
+    const k = p.name.toLowerCase(), rec = book[k] || { name: p.name, xp: 0, games: 0 };
+    rec.name = p.name; rec.xp += p.xp; rec.games += 1; book[k] = rec;
+    p.total = rec.xp;
+  }
+  store.set('qh_local_xp', book);
+  L.xpDone = true;
+  saveLocal();
+}
+
+function localFinal() {
+  localAwardXp(localBoard());
+  const board = localBoard(), t = L.t, n = L.players.length;
+  const again = (sameNames) => { const names = L.players.map((p) => p.name); store.del('qh_local_game'); L = null; localSetup(t, sameNames ? names : null); };
+  return h('div', { class: 'stack enter' },
+    h('div', { style: 'text-align:center' }, h('p', { class: 'label' }, `${t.title} · one phone`), h('h1', {}, 'Final results')),
+    podium(board),
+    h('div', { class: 'card stack' }, h('h2', {}, 'Leaderboard'), boardRows(board, null, true)),
+    h('div', { class: 'card stack' }, h('div', { class: 'row between' }, h('h2', {}, 'Levels'), h('p', { class: 'small muted' }, 'XP is saved on this phone')),
+      h('div', { class: 'stack-sm' }, board.map((e) => {
+        const p = L.players[e.pid], lv = levelInfo(p.total || 0);
+        return h('div', { class: 'stack-sm' },
+          h('div', { class: 'row between' }, h('b', {}, p.name), h('span', { class: 'small muted' }, `+${fmt(p.xp)} XP · level ${lv.level} · ${fmt(p.total)} XP total`)),
+          h('div', { class: 'lvl' }, h('div', { style: `width:${lv.pct}%` })));
+      }))),
+    h('div', { class: 'card stack review' },
+      h('div', { class: 'row between' }, h('h2', {}, 'Answers'), h('p', { class: 'small muted' }, '✓ marks the right answer')),
+      t.questions.map((x, qi) => {
+        const got = L.players.filter((p) => p.picks[qi] && p.picks[qi].c === x.correct);
+        return h('div', { class: 'pq' },
+          h('div', { class: 'row between' }, h('h3', {}, `${qi + 1}. ${x.text}`), h('span', { class: 'small muted' }, `${got.length} of ${n} right`)),
+          h('div', { class: 'po' }, x.options.map((o, oi) => {
+            const who = L.players.filter((p) => p.picks[qi] && p.picks[qi].c === oi).map((p) => p.name);
+            return h('span', { class: oi === x.correct ? 'ok' : who.length ? 'bad' : '' }, `${oi === x.correct ? '✓' : LETTERS[oi]}  ${o}${who.length ? ` · ${who.join(', ')}` : ''}`);
+          })));
+      })),
+    h('div', { class: 'row end' },
+      h('button', { class: 'btn link', onClick: () => { store.del('qh_local_game'); L = null; homeScreen(); } }, 'Done'),
+      h('button', { class: 'btn ghost big', onClick: () => again(false) }, 'New players'),
+      h('button', { class: 'btn big y', onClick: () => again(true) }, 'Play again')));
 }
 
 // ---- start ----------------------------------------------------------------------------------------
