@@ -106,6 +106,13 @@ button.chip:hover{background:var(--soft)}
 .option.ok{background:var(--y);color:var(--k);border-color:var(--k);box-shadow:var(--sh)}
 .option.ok .fill{background:rgba(0,0,0,.08)}
 .option.dim{opacity:.4}
+.option.bad{opacity:1;border-style:dashed}.option.bad .ol{text-decoration:line-through;text-decoration-thickness:2px}
+.option .why{flex:none;position:relative;z-index:1;font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.04em;padding:4px 10px;border-radius:999px;background:var(--k);color:var(--y);white-space:nowrap}
+.option.bad .why{background:var(--card);color:var(--ink);border:2px solid var(--ink)}
+.rightans{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.rightans .big{font-size:clamp(22px,3.4vw,34px);font-weight:900;line-height:1.15}
+.review{display:flex;flex-direction:column}.review .pq h3{font-size:17px}
+.verdict{font-weight:800;font-size:14px}.verdict.good{color:inherit}
+.po span.bad{border-style:dashed;border-color:var(--ink);text-decoration:line-through}
 button.option:hover:not(:disabled){background:var(--soft);transform:translate(-2px,-2px);box-shadow:var(--sh)}
 button.option:active:not(:disabled){transform:none;box-shadow:none;background:var(--y);color:var(--k)}
 button.option:disabled{opacity:.45}
@@ -542,9 +549,10 @@ function preview(t, own) {
         h('button', { class: 'btn big', style: 'background:#111;color:#fff;border-color:#111', onClick: () => hostTrivia(t) }, 'Host this trivia'),
         h('button', { class: 'btn big', style: 'background:#fff;color:#111;border-color:#111', onClick: () => editor(copy()) }, own ? 'Edit' : 'Edit a copy'),
         own && confirmBtn('btn link', 'Delete', 'Tap again to delete', del))),
+    h('p', { class: 'small muted' }, 'Right answers are ticked ✓ and shown in yellow. Players only see them after each question.'),
     h('div', { class: 'card' }, t.questions.map((x, i) => h('div', { class: 'pq' },
       h('div', { class: 'row between' }, h('h3', {}, `${i + 1}. ${x.text}`), h('span', { class: 'small muted' }, `${x.time} sec`)),
-      h('div', { class: 'po' }, x.options.map((o, oi) => h('span', { class: oi === x.correct ? 'ok' : '' }, `${LETTERS[oi]}  ${o}`)))))),
+      h('div', { class: 'po' }, x.options.map((o, oi) => h('span', { class: oi === x.correct ? 'ok' : '' }, `${oi === x.correct ? '✓' : LETTERS[oi]}  ${o}`)))))),
     h('button', { class: 'btn link', style: 'align-self:flex-start', onClick: libraryScreen }, 'Back')));
 }
 
@@ -692,12 +700,36 @@ function hostLobby() {
         h('button', { class: 'btn big y', disabled: ps.length === 0, onClick: act.start }, 'Start game'))));
 }
 
-function optionTile(x, i, revealed, cnt, max) {
-  return h('div', { class: 'option' + (revealed ? (i === x.k ? ' ok' : ' dim') : '') },
+/** One answer option. Once revealed, the right one says so, and a wrong pick of yours is crossed out. */
+function optionTile(x, i, revealed, cnt, max, mine = null) {
+  const right = revealed && i === x.k, wrong = revealed && mine === i && !right;
+  return h('div', { class: 'option' + (right ? ' ok' : wrong ? ' bad' : revealed ? ' dim' : '') },
     cnt && h('span', { class: 'fill', style: `width:${max ? cnt[i] / max * 100 : 0}%` }),
-    h('span', { class: 'lt' }, revealed && i === x.k ? '✓' : LETTERS[i]),
+    h('span', { class: 'lt' }, right ? '✓' : wrong ? '✗' : LETTERS[i]),
     h('span', { class: 'ol' }, x.o[i]),
+    right && h('span', { class: 'why' }, mine === i ? '✓ Your answer' : 'Right answer'),
+    wrong && h('span', { class: 'why' }, 'Your answer'),
     cnt && h('span', { class: 'oc' }, cnt[i]));
+}
+
+/** The big "right answer" line on the host's reveal screen. */
+const rightAnswer = (x, got, of) => h('div', { class: 'card y rightans' },
+  h('span', { class: 'lt', style: 'width:52px;height:52px;border-radius:12px;display:grid;place-items:center;background:#111;color:#ffd60a;font-weight:900;font-size:24px' }, LETTERS[x.k]),
+  h('div', { class: 'stack-sm', style: 'flex:1' }, h('p', { class: 'label', style: 'color:#3d3d38' }, 'Right answer'), h('div', { class: 'big' }, x.o[x.k])),
+  of > 0 && h('p', { style: 'font-weight:800' }, `${got} of ${of} got it right`));
+
+/** Every question that was played, with its right answer, and what this player picked. */
+function reviewList(review, forPlayer, players) {
+  if (!review || !review.length) return null;
+  return h('div', { class: 'card stack review' },
+    h('div', { class: 'row between' }, h('h2', {}, 'Answers'), h('p', { class: 'small muted' }, '✓ marks the right answer')),
+    review.map((r, i) => h('div', { class: 'pq' },
+      h('div', { class: 'row between' }, h('h3', {}, `${i + 1}. ${r.x}`),
+        forPlayer
+          ? h('span', { class: 'verdict' }, r.c == null ? 'No answer' : r.c === r.k ? '✓ You got it' : '✗ Missed')
+          : h('span', { class: 'small muted' }, `${r.r} of ${players} right`)),
+      h('div', { class: 'po' }, r.o.map((o, oi) => h('span', { class: oi === r.k ? 'ok' : forPlayer && oi === r.c ? 'bad' : '' },
+        `${oi === r.k ? '✓' : LETTERS[oi]}  ${o}${forPlayer && oi === r.c ? ' (you)' : ''}`))))));
 }
 
 function hostQuestion() {
@@ -729,6 +761,7 @@ function hostReveal() {
     h('div', { class: 'qhead' }, h('p', { class: 'label' }, `Question ${G.qi + 1} of ${G.n} · Answer`),
       h('button', { class: 'btn big y', onClick: act.next }, last ? 'Final results' : 'Next question')),
     h('div', { class: 'qtext', style: 'padding:10px 0' }, x.x),
+    rightAnswer(x, cnt[x.k] || 0, G.na),
     h('div', { class: 'options' }, x.o.map((_, i) => optionTile(x, i, true, cnt, max))),
     h('div', { class: 'card stack mt' }, h('h2', {}, 'Leaderboard'), board.length ? boardRows(board) : h('p', { class: 'muted' }, 'No players.')));
 }
@@ -749,6 +782,7 @@ function hostFinal() {
     h('div', { style: 'text-align:center' }, h('p', { class: 'label' }, G.ti), h('h1', {}, 'Final results')),
     board.length ? podium(board) : h('p', { class: 'muted', style: 'text-align:center' }, 'Nobody played this time.'),
     board.length > 0 && h('div', { class: 'card stack' }, h('h2', {}, 'Leaderboard'), boardRows(board, null, true)),
+    reviewList(G.review, false, G.pc),
     h('div', { class: 'row end' },
       h('button', { class: 'btn ghost big', onClick: homeScreen }, 'Done'),
       again && UUID.test(again.id || '') && h('button', { class: 'btn big y', onClick: () => hostTrivia(again) }, 'Host again')));
@@ -935,12 +969,12 @@ function playerQuestion(s) {
 function playerReveal(s) {
   const r = s.me;
   const answered = r.res !== -1, right = r.res === 1;
-  const head = !answered ? block('⏱', "Time's up", "You didn't answer this one.")
+  const head = !answered ? block('⏱', "Time's up", `The right answer was ${LETTERS[s.q.k]}: ${s.q.o[s.q.k]}.`)
     : right ? block('✓', 'Correct!', `+${fmt(r.pts)} points${r.bonus ? ` · +${fmt(r.bonus)} streak bonus` : ''}`, true)
-    : block('✗', 'Not quite', 'No points this time.');
+    : block('✗', 'Not quite', `The right answer was ${LETTERS[s.q.k]}: ${s.q.o[s.q.k]}.`);
   return h('div', { class: 'phone' }, meBar(s, true), head,
-    h('div', { class: 'card stack-sm' }, h('p', { class: 'label' }, 'Right answer'),
-      h('div', { class: 'option ok' }, h('span', { class: 'lt' }, '✓'), h('span', { class: 'ol' }, s.q.o[s.q.k]))),
+    h('div', { class: 'card stack-sm' }, h('p', { class: 'label' }, 'The right answer'),
+      h('div', { class: 'options' }, s.q.o.map((_, i) => optionTile(s.q, i, true, null, 0, myChoice(s))))),
     h('div', { class: 'card inv status', style: 'padding:22px' },
       h('p', { class: 'label', style: 'color:var(--y)' }, 'Your place'),
       h('div', { class: 'big' }, ordinal(r.rank)),
@@ -969,6 +1003,7 @@ function playerFinal(s) {
       h('div', { class: 'lvl' }, bar),
       h('p', { class: 'small muted' }, `Level ${lvl.level} · ${fmt(lvl.into)} / ${XP_PER_LEVEL} XP to level ${lvl.level + 1} · ${fmt(total)} XP total`)),
     h('div', { class: 'card stack' }, h('h2', {}, 'Leaderboard'), boardRows(s.players || [], r.pid, true)),
+    reviewList(s.review, true),
     h('button', { class: 'btn big wide', onClick: homeScreen }, 'Done'));
 }
 

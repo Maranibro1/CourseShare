@@ -14,9 +14,12 @@ screen; everyone else joins on their phone with a **6-digit game PIN**, a
 
   Trivias you make are saved in your browser under **Your trivias**, so you can
   host them again or edit them later. A half-finished trivia is kept as a draft.
-- **Or use a ready-made trivia.** Five come built in (General Knowledge,
-  Science, Geography, Football, Tech & Internet). Host one as it is, or edit a
-  copy. Add more in `library.js`.
+- **Or use a ready-made trivia.** Twelve come built in, 15 questions each:
+  General Knowledge, Science Starter, Around the World, Football Fever,
+  Tech & Internet, Kenya & East Africa, World History, Animals & Nature,
+  Space & Stars, Movies & Music, Food & Drink, and Maths & Logic. Host one as it is, or edit a copy. Add more in `library.js`
+  (mark the right option with a leading `*`). The library preview ticks each
+  right answer ✓.
 - **Invite players.** The lobby shows the game PIN, a join link with a Copy
   button, and a QR code. Players appear on the host's screen as they join; tap a
   name to remove someone.
@@ -27,6 +30,12 @@ screen; everyone else joins on their phone with a **6-digit game PIN**, a
   the buzzer. Two or more right in a row adds a streak bonus (+100 each, up to
   +500). After each question the host's screen shows how many picked each
   option and the top 5.
+- **The right answer is always shown.** In the Vercel version, after each
+  question the host's screen has a big "Right answer" banner, and each phone
+  ticks the right option and crosses out a wrong pick ("Your answer"). At the
+  end, an **Answers** list goes through every question with its right answer:
+  the host sees how many got each one right, and each player sees what they
+  picked.
 - **XP and the final leaderboard.** At the end there's a podium and a full
   leaderboard. Everyone earns XP: 25 for playing, 10 per right answer, 1 per 20
   points, and a podium bonus (150 / 100 / 50). Each phone keeps its player's
