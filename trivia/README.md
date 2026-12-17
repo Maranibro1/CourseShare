@@ -86,6 +86,25 @@ do). There's also a `Dockerfile` for hosts that run containers (Fly.io, Railway,
 a VPS). Run just one copy of the server: games live in its memory, and
 they're forgotten after 3 idle hours or when it restarts.
 
+## Vercel version (`web/`)
+
+Vercel runs code in short-lived functions that can't hold a live game in
+memory, so `web/` is a version for Vercel: one static page, the same game, with
+the live connection running over [Supabase Realtime](https://supabase.com/docs/guides/realtime)
+(the host's page broadcasts each screen; players' pages publish their name and
+answer as presence). It uses the repository's existing Supabase project and its
+publishable key, which is meant to be public, and needs no database tables.
+Anyone with the link can host or join.
+
+Deploy it on Vercel with **Root Directory** `trivia/web` and no build step
+(Framework: Other). `supabase.js` (supabase-js 2.120.1) and `qrcode.js`
+(qrcode-generator 1.4.4) are copied in so the page doesn't depend on outside
+script hosts.
+
+With no server to referee, a determined player could forge messages; players
+trust only the first host they hear in a game, which is fine for friendly
+games. Supabase's free plan allows about 200 people connected at once.
+
 ## Tests
 
 ```bash
