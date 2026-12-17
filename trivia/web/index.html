@@ -155,8 +155,9 @@ button.option:disabled{opacity:.45}
 <header><button class="logo" id="logo" aria-label="QuizHive home">Quiz<b>Hive</b></button><span id="note"></span></header>
 <main id="app"><p class="muted">Loading QuizHive…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="/qrcode.js"></script>
-<script src="/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
+<script>window.qrcode||document.write('<script src="/qrcode.js"><\/script>');window.supabase||document.write('<script src="/supabase.js"><\/script>')</script>
 <script>
 {
 // The address of this page, for join links and QR codes.
