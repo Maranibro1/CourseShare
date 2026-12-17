@@ -4,6 +4,8 @@
 
 Kazikwanza locks your social apps and makes you earn your scrolling. You finish the tasks on your own to-do list, get them verified, and earn **scrolls** for TikTok, Instagram, Facebook, YouTube Shorts and X, or **screen time** in minutes for YouTube videos, games and any other app on your phone. At the unlock time you pick, everything opens anyway.
 
+> Also in this repository: **QuizHive** (`trivia/`), a separate live multiplayer trivia web app. See [trivia/README.md](trivia/README.md).
+
 The app comes in three pieces, all in this repository:
 
 | Piece | What it is |

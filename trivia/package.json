@@ -1,0 +1,15 @@
+{
+  "name": "quizhive",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Live multiplayer trivia: host on a big screen, players join by PIN, link or QR code, earn points and XP.",
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "qrcode": "1.5.4"
+  }
+}
