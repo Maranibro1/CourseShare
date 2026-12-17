@@ -112,8 +112,14 @@ in the repository's Supabase project:
   nickname. Reopening the link on the same device puts you back in your place.
 - An all-time **Top players** board on the home page ranks devices by XP.
 
-Deploy it on Vercel with **Root Directory** `trivia/web` and no build step
-(Framework: Other). `supabase.js` (supabase-js 2.120.1) and `qrcode.js`
+**Live:** https://quizhive-ashy.vercel.app (Vercel project `quizhive`).
+
+The Vercel account isn't connected to GitHub, so the live site is deployed with
+a build step that downloads `trivia/web` from this public repository at a fixed
+commit (`curl https://codeload.github.com/Maranibro1/CourseShare/tar.gz/<commit>`
+unpacked into `public/`). To update it, deploy again with the new commit. Or
+connect GitHub in Vercel and set **Root Directory** `trivia/web` with no build
+step (Framework: Other); then every push redeploys. `supabase.js` (supabase-js 2.120.1) and `qrcode.js`
 (qrcode-generator 1.4.4) are copied in as fallbacks in case jsDelivr is
 unreachable.
 
