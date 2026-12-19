@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Gesture Control - Setup</title>
+  <link rel="stylesheet" href="setup.css">
+</head>
+<body>
+  <main>
+    <h1>✋ Gesture Control</h1>
+    <p class="lead">Control web pages with your hand, using your webcam.</p>
+
+    <div id="error" class="box error" hidden></div>
+    <div id="warnings" class="box warn" hidden></div>
+
+    <section class="box">
+      <h2>Step 1 · Allow the camera <span id="cam-ok" class="ok" hidden>✓ Done</span></h2>
+      <p>Click the button, then click <b>Allow</b> when Chrome asks. You only need to do this once.</p>
+      <button id="allow-camera" class="primary">Allow camera</button>
+      <video id="camera-test" autoplay muted playsinline hidden></video>
+    </section>
+
+    <section class="box">
+      <h2>Step 2 · Pin the button to your toolbar</h2>
+      <p>Click the puzzle-piece icon <b>🧩</b> at the top right of Chrome, then the pin 📌 next to
+        <b>Gesture Control</b>. Now the ✋ button is always visible.</p>
+    </section>
+
+    <section class="box">
+      <h2>Step 3 · Start it</h2>
+      <p>Go to any web page and click the <b>✋ Gesture Control</b> button (or press
+        <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd>). A small preview appears in the corner of the page.
+        Click the button again to turn it off.</p>
+      <button id="start" class="primary" disabled>Start now (on this page)</button>
+      <span id="start-note" class="muted"></span>
+    </section>
+
+    <section class="box">
+      <h2>The 5 gestures</h2>
+      <table>
+        <tr><td class="g">☝️</td><td><b>Index finger up</b>, move your hand</td><td>Moves the cursor dot</td></tr>
+        <tr><td class="g">🤏</td><td><b>Pinch</b> thumb + index</td><td>Quick = <b>click</b>. Hold ~0.6 s = <b>drag</b>, open to drop</td></tr>
+        <tr><td class="g">✌️</td><td><b>Index + middle up</b>, move</td><td><b>Scroll</b> up, down, left, right (further/faster = more)</td></tr>
+        <tr><td class="g">✊</td><td><b>Fist</b> (thumb tucked in), hold 2 s</td><td><b>Turns Gesture Control off</b> (countdown; open your hand to cancel)</td></tr>
+        <tr><td class="g">👋</td><td><b>Wave</b> open hand side to side</td><td><b>Opens Claude</b> and starts voice; cursor pauses. <b>Wave again</b> to come back</td></tr>
+      </table>
+      <p class="muted">Keep your hand inside the yellow box on the preview - it covers the whole page.
+        To click precisely: point, hold still, then pinch.</p>
+    </section>
+
+    <section class="box">
+      <h2>Stopping</h2>
+      <ul>
+        <li>Make a <b>fist</b> for 2 seconds, or click the ✋ button again, or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd>.</li>
+        <li>Press <kbd>Q</kbd> (when you're not typing in a text box).</li>
+        <li><b>Emergency stop:</b> move your real mouse / touchpad pointer into any corner of the page.</li>
+      </ul>
+    </section>
+
+    <section class="box">
+      <h2>Good to know</h2>
+      <ul>
+        <li>It works on normal web pages. Chrome doesn't allow extensions on its own pages
+          (like <code>chrome://</code> settings or the Chrome Web Store), or outside Chrome (Files app, Settings).</li>
+        <li>To change speed, smoothing, click timing and more, edit <code>settings.json</code> in the extension folder
+          (open it with the Text app), save, then click reload ↻ on Gesture Control at <code>chrome://extensions</code>.</li>
+      </ul>
+    </section>
+  </main>
+  <script type="module" src="setup.js"></script>
+</body>
+</html>

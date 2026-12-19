@@ -1,0 +1,9 @@
+{
+  "name": "gesture-control-chrome",
+  "private": true,
+  "type": "module",
+  "description": "Developer file only (for running tests). Chrome ignores it.",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}

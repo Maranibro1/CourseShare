@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Gesture Control",
+  "version": "1.0.0",
+  "description": "Control web pages with hand gestures using your webcam: move, click, drag, scroll, talk to Claude.",
+  "permissions": ["offscreen", "storage", "tabs", "scripting", "debugger"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": {
+    "default_title": "Start / stop Gesture Control",
+    "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png" }
+  },
+  "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "content_scripts": [
+    { "matches": ["<all_urls>"], "js": ["content.js"], "run_at": "document_idle" }
+  ],
+  "commands": {
+    "toggle-gesture-control": {
+      "suggested_key": { "default": "Alt+Shift+G" },
+      "description": "Start or stop Gesture Control"
+    }
+  },
+  "options_page": "setup.html",
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
+}

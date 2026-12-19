@@ -4,6 +4,9 @@ Control your computer with hand gestures in front of your webcam: move the
 cursor, click, drag, scroll, talk to Claude, and close the app, with no
 mouse needed.
 
+> **On a Chromebook?** Use the Chrome extension version instead: see
+> [`../gesture-control-chrome`](../gesture-control-chrome/README.md).
+
 ![Preview window examples](docs/preview-example.png)
 
 *The preview window shows the status (green = Tracking, red = Ending,

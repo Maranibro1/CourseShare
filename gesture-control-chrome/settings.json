@@ -1,0 +1,156 @@
+// =====================================================================
+//  Gesture Control (Chrome extension) settings
+// ---------------------------------------------------------------------
+//  HOW TO CHANGE A SETTING:
+//   1. Open this file with the Text app (right-click > Open with > Text).
+//   2. Change the number/word after the colon and save (Ctrl+S).
+//   3. Go to chrome://extensions and click the circular arrow (reload) on
+//      Gesture Control. Then start it again.
+//  Lines starting with // are notes and are ignored. If you make a typing
+//  mistake, the extension's Setup page tells you which line is wrong and
+//  uses safe defaults.
+// =====================================================================
+{
+  // ---------- Camera & hand ----------
+
+  // Which hand controls the page: "any", "right" or "left".
+  // "any" = whichever hand is in view (best to start with).
+  "hand": "any",
+
+  // Flip the camera picture like a mirror so moving your hand right moves
+  // the cursor right. Leave true unless things move the wrong way.
+  "mirror_camera": true,
+
+  // Camera resolution. 640 x 480 is fast and accurate enough.
+  "camera_width": 640,
+  "camera_height": 480,
+
+  // How sure the tracker must be that it sees a hand (0.1 - 1.0).
+  // Raise if random things are detected as hands; lower if your hand
+  // keeps getting lost.
+  "detection_confidence": 0.6,
+  "tracking_confidence": 0.5,
+
+  // What does the hand-tracking maths: "auto" (tries both and keeps the
+  // faster one), "gpu" (graphics chip) or "cpu" (main processor). If the
+  // FPS number on the preview is low (under 10), try "cpu" or "gpu".
+  "processor": "auto",
+
+  // ---------- Cursor (gesture 1: index finger up) ----------
+
+  // Cursor smoothing: 0.0 = fast but jittery, 0.95 = very smooth but laggy.
+  "smoothing": 0.7,
+
+  // Movements smaller than this many pixels are ignored (stops shaking).
+  "cursor_deadzone_pixels": 2,
+
+  // The "active zone" is the yellow box on the preview. Moving your finger
+  // inside it covers the whole page, so you don't have to reach the edges
+  // of the camera view. Fractions of the camera image (0.6 = 60%).
+  // Smaller = less hand movement needed (but less precise).
+  "active_zone_width": 0.6,
+  "active_zone_height": 0.55,
+  // Where the zone's centre is (0.5, 0.5 = middle). Lower y = higher up.
+  "active_zone_center_x": 0.5,
+  "active_zone_center_y": 0.45,
+
+  // Size of the on-page cursor dot, in pixels.
+  "cursor_size": 22,
+
+  // ---------- Clicking (gesture 2: thumb + index pinch) ----------
+
+  // How close thumb and index tips must be to count as a pinch (relative to
+  // hand size). Smaller = you must pinch tighter.
+  "pinch_threshold": 0.30,
+  // The pinch only lets go once fingers open past this (bigger than above).
+  "pinch_release_threshold": 0.45,
+
+  // Seconds a pinch must be held before it counts (stops accidental clicks).
+  "click_hold_time": 0.12,
+
+  // Hold the pinch longer than this (seconds) to "click and drag".
+  "drag_hold_time": 0.6,
+
+  // Minimum seconds between two clicks.
+  "click_cooldown": 0.4,
+
+  // How clicks are made:
+  //   "simulated" = the page is told it was clicked. Works on most sites,
+  //                 no warnings. Some things (selecting text, a few
+  //                 special sites) may not respond.
+  //   "real"      = real clicks through Chrome's debugging feature. Works
+  //                 on everything, but Chrome shows a bar saying
+  //                 "Gesture Control started debugging this browser"
+  //                 while it's on. That's expected - don't click Cancel.
+  "input_mode": "simulated",
+
+  // ---------- Scrolling (gesture 3: index + middle fingers up) ----------
+
+  // Overall scroll speed. 2.0 = twice as fast, 0.5 = half.
+  "scroll_speed": 1.0,
+  // Extra speed when you move fast (0 = speed depends only on distance).
+  "scroll_acceleration": 1.5,
+  // Hand movements smaller than this (fraction of camera view per frame)
+  // don't scroll. Stops jitter from scrolling.
+  "scroll_deadzone": 0.004,
+  // true = "natural" scrolling like a phone. false = hand up scrolls up.
+  "scroll_natural": false,
+
+  // ---------- Ending the session (gesture 4: closed fist) ----------
+
+  // Seconds to hold a fist before gesture control turns off. A countdown is
+  // shown; open your hand to cancel.
+  "fist_hold_time": 2.0,
+
+  // ---------- Talking to Claude (gesture 5: wave) ----------
+
+  // How many side-to-side swings make a wave (3 = right, left, right).
+  // Higher = harder to trigger by accident.
+  "wave_min_swings": 3,
+  // ...and they must all happen within this many seconds.
+  "wave_time_window": 1.5,
+  // How far each swing must travel (fraction of camera width).
+  "wave_min_distance": 0.08,
+  // After a wave, ignore new waves for this many seconds.
+  "wave_cooldown": 2.0,
+
+  "talk_to_claude": {
+    // What a wave does:
+    //   "claude_tab" = open claude.ai (or switch to it if already open)
+    //   "nothing"    = only pause / resume the cursor
+    // (There is no Claude desktop app for Chromebooks, so claude.ai is used.)
+    "action": "claude_tab",
+
+    // Web address to open.
+    "url": "https://claude.ai/new",
+
+    // After opening Claude, try to press its microphone / voice button for
+    // you. If it can't find the button, it shows a note - then wave to get
+    // the cursor back and pinch the microphone button yourself.
+    "auto_start_voice": true,
+
+    // Words to look for in the button's description when searching for the
+    // microphone button (not case sensitive). Add words here if Claude's
+    // website changes.
+    "voice_button_words": ["voice", "dictat", "microphone", "speak"],
+
+    // When you wave to come back, press the voice button again to stop.
+    "stop_voice_on_resume": false
+  },
+
+  // ---------- Accuracy ----------
+
+  // A gesture must be seen in this many camera frames in a row before it
+  // counts. Higher = fewer mix-ups, but a bit slower to react.
+  "gesture_confirm_frames": 3,
+
+  // ---------- Preview box ----------
+
+  // Which corner of the page the preview sits in:
+  // "bottom-right", "bottom-left", "top-right" or "top-left".
+  "preview_corner": "bottom-right",
+  // Width of the preview in pixels.
+  "preview_width": 240,
+  // Show the camera picture in the preview (false = only the hand outline).
+  "preview_show_camera": true
+}
