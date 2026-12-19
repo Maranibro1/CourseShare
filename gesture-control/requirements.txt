@@ -1,0 +1,7 @@
+# Libraries Gesture Control needs. start.py installs these automatically.
+mediapipe>=0.10.14        # hand tracking (also installs OpenCV, the camera library)
+opencv-contrib-python     # camera + preview window (the OpenCV version MediaPipe uses)
+pynput>=1.7.6             # moves the mouse, clicks, scrolls, presses shortcuts
+pyautogui>=0.9.54         # emergency-stop failsafe (mouse into a screen corner)
+screeninfo>=0.8.1         # finds your monitors (Windows/Linux)
+numpy

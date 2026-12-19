@@ -1,0 +1,177 @@
+// =====================================================================
+//  Gesture Control settings
+// ---------------------------------------------------------------------
+//  Edit the numbers / words after the colons, save the file, and restart
+//  the app. Lines starting with // are comments (notes) and are ignored.
+//  Tip: if you break this file, the app tells you which line is wrong and
+//  falls back to the built-in defaults for anything it can't read.
+// =====================================================================
+{
+  // ---------- Camera & hand ----------
+
+  // Which hand controls the computer: "any", "right" or "left".
+  // "any" = whichever hand is in view (best to start with). The preview
+  // shows which hand the app thinks it sees - if that label is correct
+  // for you, you can switch to "right" or "left" so the other hand is ignored.
+  "hand": "any",
+
+  // Which camera to use. 0 = the built-in / first webcam, 1 = the next one...
+  "camera_index": 0,
+
+  // Camera resolution requested from the webcam. 640 x 480 is fast and
+  // accurate enough. Bigger = slower.
+  "camera_width": 640,
+  "camera_height": 480,
+
+  // Flip the picture like a mirror so moving your hand right moves the
+  // cursor right. Leave this true unless things move the wrong way.
+  "mirror_camera": true,
+
+  // How sure the hand tracker must be that it sees a hand (0.0 - 1.0).
+  // Raise it if random objects get detected as hands; lower it if your
+  // hand keeps getting lost.
+  "detection_confidence": 0.6,
+  "tracking_confidence": 0.5,
+
+  // ---------- Cursor (gesture 1: index finger up) ----------
+
+  // Cursor smoothing, from 0.0 (no smoothing: fast but jittery) to 0.95
+  // (very smooth but laggy). 0.6 - 0.75 is a good range.
+  "smoothing": 0.7,
+
+  // Tiny hand movements smaller than this many screen pixels are ignored,
+  // which stops the cursor shaking when your hand is still.
+  "cursor_deadzone_pixels": 2,
+
+  // The "active zone" is the yellow rectangle on the preview. Moving your
+  // finger inside it covers your WHOLE screen, so you don't need to reach
+  // the edges of the camera view. Values are fractions of the camera image:
+  // 0.6 = 60% of its width/height. Smaller = less hand movement needed
+  // (but less precise).
+  "active_zone_width": 0.6,
+  "active_zone_height": 0.55,
+  // Where the zone's centre sits (0.5, 0.5 = middle of the camera view).
+  // Lower centre_y moves the zone up.
+  "active_zone_center_x": 0.5,
+  "active_zone_center_y": 0.45,
+
+  // Which screen(s) the cursor can reach: "all" = every monitor joined
+  // together, or a number (1, 2, ...) to stay on one monitor.
+  "monitor": "all",
+
+  // ---------- Clicking (gesture 2: thumb + index pinch) ----------
+
+  // How close thumb and index tips must be to count as a pinch, measured
+  // relative to your hand size. Smaller = you must pinch tighter.
+  "pinch_threshold": 0.30,
+  // The pinch only "lets go" once the fingers open past this (must be
+  // bigger than pinch_threshold). Stops flickering at the edge.
+  "pinch_release_threshold": 0.45,
+
+  // Seconds the pinch must be held before it counts at all. Stops brief
+  // accidental touches from clicking.
+  "click_hold_time": 0.12,
+
+  // Keep pinching longer than this many seconds and it becomes "click and
+  // drag" (the button stays pressed until you open your fingers).
+  "drag_hold_time": 0.6,
+
+  // Minimum seconds between two clicks.
+  "click_cooldown": 0.4,
+
+  // ---------- Scrolling (gesture 3: index + middle fingers up) ----------
+
+  // Overall scroll speed. 2.0 = twice as fast, 0.5 = half.
+  "scroll_speed": 1.0,
+
+  // Extra speed when you move fast (0 = speed depends only on distance).
+  "scroll_acceleration": 1.5,
+
+  // Hand movements smaller than this (fraction of the camera view per
+  // frame) don't scroll. Stops jitter from scrolling.
+  "scroll_deadzone": 0.004,
+
+  // true = "natural" scrolling like a phone (move hand up, page moves up
+  // so you see content further DOWN). false = move hand up to scroll up.
+  "scroll_natural": false,
+
+  // ---------- Ending the session (gesture 4: closed fist) ----------
+
+  // Seconds you must hold a fist before the app closes. A countdown is
+  // shown; open your hand to cancel.
+  "fist_hold_time": 2.0,
+
+  // ---------- Talking to Claude (gesture 5: wave) ----------
+
+  // How many side-to-side swings make a wave (3 = right, left, right).
+  // Higher = harder to trigger by accident.
+  "wave_min_swings": 3,
+  // ...and they must all happen within this many seconds.
+  "wave_time_window": 1.5,
+  // How far each swing must travel, as a fraction of the camera width.
+  // Bigger = you must wave wider (fewer accidental waves).
+  "wave_min_distance": 0.08,
+  // After a wave is recognised, ignore new waves for this many seconds.
+  "wave_cooldown": 2.0,
+
+  "talk_to_claude": {
+    // What a wave does:
+    //   "claude_desktop" = open the Claude desktop app and start voice dictation
+    //   "browser"        = open claude.ai in your web browser
+    //   "nothing"        = only pause/resume the cursor
+    "action": "claude_desktop",
+
+    // Web address used by "browser" (and as a fallback on Linux, where
+    // there is no official Claude desktop app).
+    "browser_url": "https://claude.ai/new",
+
+    // Shortcut settings for the Claude desktop app, per operating system.
+    // Write keys joined with "+", e.g. "ctrl+alt+space" or "cmd+shift+k".
+    // "double_tap:alt" means tap the Alt/Option key twice quickly.
+    // Leave a shortcut empty ("") to skip that step.
+    //   open_keys  : shortcut that brings up Claude
+    //   voice_keys : shortcut that starts (and stops) voice dictation
+    //   voice_delay: seconds to wait between the two (Claude needs a moment)
+    //   stop_voice_on_resume: press voice_keys again when you wave to come back
+    "mac": {
+      // Claude's Mac default: double-tap Option opens Quick Entry, and
+      // Caps Lock toggles voice dictation (turn voice on first in Claude:
+      // Settings > Desktop app). If Caps Lock doesn't work, set a custom
+      // voice shortcut in Claude and type the same keys here.
+      "open_keys": "double_tap:alt",
+      "voice_keys": "caps_lock",
+      "voice_delay": 0.8,
+      "stop_voice_on_resume": true
+    },
+    "windows": {
+      // Claude's Windows shortcut is Ctrl+Alt+Space. Claude has no voice
+      // shortcut on Windows, so Win+H starts Windows' own dictation, which
+      // types your words into Claude's message box.
+      "open_keys": "ctrl+alt+space",
+      "voice_keys": "win+h",
+      "voice_delay": 1.0,
+      "stop_voice_on_resume": true
+    },
+    "linux": {
+      // There is no official Claude desktop app for Linux, so by default
+      // a wave opens browser_url instead.
+      "open_keys": "",
+      "voice_keys": "",
+      "voice_delay": 0.8,
+      "stop_voice_on_resume": false
+    }
+  },
+
+  // ---------- Accuracy ----------
+
+  // A gesture must be seen in this many camera frames in a row before it
+  // counts. Higher = fewer mix-ups between gestures, but a bit slower.
+  "gesture_confirm_frames": 3,
+
+  // ---------- Preview window ----------
+
+  // Width of the camera preview window in pixels (height follows).
+  "preview_width": 400,
+  // Keep the preview on top of other windows.
+  "preview_always_on_top": true
+}
