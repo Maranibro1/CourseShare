@@ -18,32 +18,34 @@ export const DEFAULTS = Object.freeze({
   processor: "auto",
   smoothing: 0.7,
   cursor_deadzone_pixels: 2,
-  active_zone_width: 0.6,
-  active_zone_height: 0.55,
+  active_zone_width: 1.0,
+  active_zone_height: 1.0,
   active_zone_center_x: 0.5,
-  active_zone_center_y: 0.45,
+  active_zone_center_y: 0.5,
   cursor_size: 22,
   pinch_threshold: 0.30,
   pinch_release_threshold: 0.45,
   click_hold_time: 0.12,
-  drag_hold_time: 0.6,
   click_cooldown: 0.4,
-  input_mode: "simulated",
+  drag_start_distance: 0.04,
+  copy_paste_hold_time: 2.0,
+  input_mode: "real",
   scroll_speed: 1.0,
   scroll_acceleration: 1.5,
   scroll_deadzone: 0.004,
   scroll_natural: false,
-  fist_hold_time: 2.0,
-  wave_min_swings: 3,
-  wave_time_window: 1.5,
-  wave_min_distance: 0.08,
-  wave_cooldown: 2.0,
+  off_hold_time: 1.5,
+  talk_fist_hold_time: 0.6,
+  talk_stop_hold_time: 0.3,
+  music_url: "https://www.youtube.com/watch?v=jfKfPfyJRdk",
+  music_hold_time: 1.0,
   talk_to_claude: Object.freeze({
     action: "claude_tab",
     url: "https://claude.ai/new",
     auto_start_voice: true,
     voice_button_words: Object.freeze(["voice", "dictat", "microphone", "speak"]),
-    stop_voice_on_resume: false,
+    stop_voice_on_open_hand: true,
+    stop_button_words: Object.freeze(["stop", "end", "voice", "dictat", "microphone"]),
   }),
   gesture_confirm_frames: 3,
   preview_corner: "bottom-right",
@@ -66,21 +68,21 @@ const NUMBER_RANGES = {
   pinch_threshold: [0.05, 1.0],
   pinch_release_threshold: [0.05, 1.5],
   click_hold_time: [0.0, 2.0],
-  drag_hold_time: [0.1, 5.0],
+  drag_start_distance: [0.005, 0.5],
+  copy_paste_hold_time: [0.5, 10.0],
   click_cooldown: [0.0, 5.0],
   scroll_speed: [0.05, 20.0],
   scroll_acceleration: [0.0, 20.0],
   scroll_deadzone: [0.0, 0.1],
-  fist_hold_time: [0.5, 10.0],
-  wave_min_swings: [2, 10],
-  wave_time_window: [0.3, 5.0],
-  wave_min_distance: [0.01, 0.5],
-  wave_cooldown: [0.0, 10.0],
+  off_hold_time: [0.3, 10.0],
+  talk_fist_hold_time: [0.1, 5.0],
+  talk_stop_hold_time: [0.0, 5.0],
+  music_hold_time: [0.1, 5.0],
   gesture_confirm_frames: [1, 15],
   preview_width: [120, 640],
 };
 const INTEGER_SETTINGS = new Set([
-  "camera_width", "camera_height", "wave_min_swings", "gesture_confirm_frames",
+  "camera_width", "camera_height", "gesture_confirm_frames",
   "preview_width", "cursor_size",
 ]);
 const CHOICES = {
@@ -203,9 +205,13 @@ function validate(s, warnings) {
     s.pinch_release_threshold = s.pinch_threshold + 0.1;
     warnings.push('"pinch_release_threshold" must be bigger than "pinch_threshold"; adjusted.');
   }
-  if (s.drag_hold_time <= s.click_hold_time) {
-    s.drag_hold_time = s.click_hold_time + 0.3;
-    warnings.push('"drag_hold_time" must be bigger than "click_hold_time"; adjusted.');
+  if (s.copy_paste_hold_time <= s.click_hold_time) {
+    s.copy_paste_hold_time = s.click_hold_time + 1;
+    warnings.push('"copy_paste_hold_time" must be bigger than "click_hold_time"; adjusted.');
+  }
+  if (typeof s.music_url !== "string" || !/^https?:\/\//.test(s.music_url)) {
+    warnings.push('"music_url" should be a web address starting with https://; using the default.');
+    s.music_url = DEFAULTS.music_url;
   }
   const talk = s.talk_to_claude;
   const td = DEFAULTS.talk_to_claude;
@@ -217,15 +223,17 @@ function validate(s, warnings) {
     warnings.push('"talk_to_claude.url" should be a web address starting with https://; using the default.');
     talk.url = td.url;
   }
-  for (const key of ["auto_start_voice", "stop_voice_on_resume"]) {
+  for (const key of ["auto_start_voice", "stop_voice_on_open_hand"]) {
     if (typeof talk[key] !== "boolean") {
       warnings.push(`"talk_to_claude.${key}" should be true or false; using ${td[key]}.`);
       talk[key] = td[key];
     }
   }
-  if (!Array.isArray(talk.voice_button_words) || !talk.voice_button_words.every((w) => typeof w === "string")) {
-    warnings.push('"talk_to_claude.voice_button_words" should be a list like ["voice", "microphone"]; using the default.');
-    talk.voice_button_words = [...td.voice_button_words];
+  for (const key of ["voice_button_words", "stop_button_words"]) {
+    if (!Array.isArray(talk[key]) || !talk[key].every((w) => typeof w === "string")) {
+      warnings.push(`"talk_to_claude.${key}" should be a list like ["voice", "microphone"]; using the default.`);
+      talk[key] = [...td[key]];
+    }
   }
 }
 

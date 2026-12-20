@@ -16,3 +16,5 @@ td { padding: 7px 6px; border-top: 1px solid #eee; vertical-align: top; }
 td.g { font-size: 22px; width: 36px; }
 kbd { background: #eee; border: 1px solid #ccc; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font-size: 13px; }
 code { background: #f0f0f0; padding: 1px 5px; border-radius: 4px; }
+.row { display: flex; gap: 8px; margin-bottom: 6px; }
+.row input { flex: 1; padding: 9px 10px; font-size: 15px; border: 1px solid #ccc; border-radius: 8px; }

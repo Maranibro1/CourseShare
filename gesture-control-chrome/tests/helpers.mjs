@@ -22,6 +22,24 @@ export function pinchHand(dx = 0, dy = 0) {
   return h;
 }
 
+/** Rock sign 🤘: the pointing hand with the pinky straightened like the index. */
+export function rockHand(dx = 0, dy = 0) {
+  const h = realHand(POINT, dx, dy);
+  for (const key of ["norm", "pts"]) {
+    const p = h[key];
+    for (let j = 1; j <= 3; j++) {
+      p[17 + j] = p[17].map((v, k) => v + (p[5 + j][k] - p[5][k]) * 0.8);
+    }
+  }
+  return h;
+}
+
+/** The fist photo mirrored, as if it were the other hand. */
+export function otherFist(dx = 0) {
+  const h = realHand(FIST);
+  return new Hand(h.norm.map(([x, y]) => [1 - x + dx, y]), h.pts.map(([x, y, z]) => [-x + dx, y, z]));
+}
+
 export const settings = (overrides = {}) => ({ ...JSON.parse(JSON.stringify(DEFAULTS)), ...overrides });
 
 export class FakeOutput {
@@ -30,6 +48,7 @@ export class FakeOutput {
   click(x, y) { this.events.push("click"); }
   press(x, y) { this.events.push("press"); }
   release(x, y) { this.events.push("release"); }
+  hold(x, y) { this.events.push("hold"); }
   scroll(dx, dy) { this.scrolls.push([dx, dy]); }
 }
 
@@ -47,7 +66,8 @@ export class Sim {
     let info;
     for (let i = 0; i < Math.round(seconds * FPS); i++) {
       this.t += 1 / FPS;
-      info = this.c.process(this.t, handFn(i));
+      const h = handFn(i); // one hand, or a list of hands (first one = cursor hand)
+      info = Array.isArray(h) ? this.c.process(this.t, h[0], h) : this.c.process(this.t, h);
       this.events.push(...info.events);
       this.infos.push(info);
     }

@@ -12,8 +12,10 @@
  *   POINT  - only the index finger up            -> move cursor
  *   PINCH  - thumb tip touching index tip        -> click / drag
  *   SCROLL - index + middle up, others folded    -> scroll
- *   FIST   - all four fingers folded, thumb in   -> (held) end session
- *   OPEN   - all four fingers up                 -> used only for the wave
+ *   FIST   - all four fingers folded, thumb in   -> (held) talk to Claude;
+ *                                                   two fists = turn off
+ *   OPEN   - all four fingers up                 -> stop talking to Claude
+ *   ROCK   - index + pinky up, middle + ring down (the rock sign) -> music on/off
  * Anything else is NONE and does nothing.
  */
 
@@ -44,6 +46,7 @@ export const Gesture = Object.freeze({
   SCROLL: "Two fingers (scroll)",
   FIST: "Fist",
   OPEN: "Open hand",
+  ROCK: "Rock sign (music)",
 });
 
 /**
@@ -124,6 +127,7 @@ export function classify(hand, pinchThreshold, pinchReleaseThreshold, wasPinchin
 
   if (ext("index") && ext("middle") && !ext("ring") && !ext("pinky")
       && (curled("ring") || curled("pinky"))) return Gesture.SCROLL;
+  if (ext("index") && ext("pinky") && curled("middle") && curled("ring")) return Gesture.ROCK;
   if (ext("index") && curled("middle") && !ext("ring") && !ext("pinky")) return Gesture.POINT;
   if (["index", "middle", "ring", "pinky"].every(ext)) return Gesture.OPEN;
   return Gesture.NONE;
@@ -150,65 +154,6 @@ export class GestureStabilizer {
     this.current = Gesture.NONE;
     this.candidate = Gesture.NONE;
     this.count = 0;
-  }
-}
-
-/**
- * Spots a wave: an OPEN hand moving side to side. Counts "swings" - moves of
- * at least minDistance (fraction of camera width) in alternating directions.
- * minSwings swings within timeWindow seconds = a wave.
- */
-export class WaveDetector {
-  constructor(minSwings, timeWindow, minDistance, cooldown) {
-    Object.assign(this, { minSwings, timeWindow, minDistance, cooldown });
-    this.lastWave = -1e9;
-    this.lastOpenTime = -1e9;
-    this.reset();
-  }
-  reset() {
-    this.direction = 0;
-    this.extreme = null;
-    this.low = null;
-    this.high = null;
-    this.swings = [];
-  }
-  lastSwingTime() {
-    return this.swings.length ? this.swings[this.swings.length - 1] : -1e9;
-  }
-  /** Feed one frame (t in seconds, x = palm position 0-1). True once per wave. */
-  update(t, x, isOpen) {
-    if (!isOpen || x == null) {
-      if (t - this.lastOpenTime > 0.3) this.reset(); // allow brief blurry gaps
-      return false;
-    }
-    this.lastOpenTime = t;
-    while (this.swings.length && t - this.swings[0] > this.timeWindow) this.swings.shift();
-
-    if (this.direction === 0) {
-      this.low = this.low == null ? x : Math.min(this.low, x);
-      this.high = this.high == null ? x : Math.max(this.high, x);
-      if (this.high - this.low >= this.minDistance) {
-        this.direction = x >= this.high ? 1 : -1;
-        this.extreme = x;
-        this.swings.push(t);
-      }
-    } else if (this.direction === 1) {
-      if (x > this.extreme) this.extreme = x;
-      else if (this.extreme - x >= this.minDistance) {
-        this.direction = -1; this.extreme = x; this.swings.push(t);
-      }
-    } else {
-      if (x < this.extreme) this.extreme = x;
-      else if (x - this.extreme >= this.minDistance) {
-        this.direction = 1; this.extreme = x; this.swings.push(t);
-      }
-    }
-    if (this.swings.length >= this.minSwings && t - this.lastWave >= this.cooldown) {
-      this.lastWave = t;
-      this.reset();
-      return true;
-    }
-    return false;
   }
 }
 

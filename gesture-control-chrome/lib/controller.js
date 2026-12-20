@@ -1,33 +1,35 @@
 /*
- * The "brain": takes the hand seen in each camera frame and decides what to
- * do (move, click, drag, scroll, talk to Claude, end the session).
- *
- * It never touches the page itself: it calls methods on an `output` object:
- *   moveTo(x, y), click(x, y), press(x, y), release(x, y), scroll(dx, dy)
- * (x/y and dx/dy in page pixels). Tests use a fake output to check behaviour.
+ * The "brain": takes the hands seen in each camera frame and decides what to
+ * do. It never touches the page itself: it calls methods on an `output`:
+ *   moveTo(x, y)   click(x, y)   press(x, y)   release(x, y)
+ *   hold(x, y)     (pinch held still: copy, or paste into a text box)
+ *   scroll(dx, dy)
+ * (page pixels). Bigger actions are reported as `info.events`:
+ *   "talk"      fist held       -> open Claude and start dictation
+ *   "stop_talk" open hand       -> stop dictation, cursor comes back
+ *   "music"     rock sign held  -> music on / off
+ *   "quit"      two fists held  -> turn Gesture Control off
  *
  * Modes:
  *   TRACKING - normal: gestures control the page
- *   TALKING  - talking to Claude: cursor paused; wave again to resume
- *   ENDING   - fist held: counting down; open your hand to cancel
+ *   TALKING  - dictating to Claude: cursor paused; open your hand to stop
+ *   ENDING   - both fists held: counting down; open a hand to cancel
  */
 
 import { CursorMapper } from "./cursor.js";
 import {
-  Gesture, GestureStabilizer, WaveDetector, classify, palmCenter, pinchRatio,
-  INDEX_TIP, MIDDLE_TIP, THUMB_TIP,
+  Gesture, GestureStabilizer, classify, pinchRatio, INDEX_TIP, MIDDLE_TIP, THUMB_TIP,
 } from "./gestures.js";
 
 export const TRACKING = "Tracking";
 export const TALKING = "Talking to Claude";
 export const ENDING = "Ending";
 
-// After any side-to-side wave motion, other gestures are ignored this long
-// (seconds), so a wave can't cause a stray click or scroll.
-const WAVE_GUARD_SECONDS = 0.4;
 // Scroll distance (pixels) for moving two fingers across the whole camera
 // view, before speed-ups. scroll_speed multiplies this.
 const SCROLL_PIXELS_PER_VIEW = 1500;
+// Don't show the copy/paste progress ring for normal quick clicks.
+const SHOW_HOLD_RING_AFTER = 0.35;
 
 export class GestureController {
   constructor(settings, viewport, output) {
@@ -41,23 +43,30 @@ export class GestureController {
       settings.cursor_deadzone_pixels,
     );
     this.stabilizer = new GestureStabilizer(settings.gesture_confirm_frames);
-    this.wave = new WaveDetector(settings.wave_min_swings, settings.wave_time_window,
-      settings.wave_min_distance, settings.wave_cooldown);
     this.mode = TRACKING;
     this.quitRequested = false;
     this.prevGesture = Gesture.NONE;
 
+    // Pinch: click / drag / copy-paste
     this.pinchStart = null;
+    this.pinchOrigin = null;
     this.dragging = false;
+    this.holdFired = false;
     this.lastClick = -1e9;
-    this.lastCursorPoint = null;   // camera-space finger position used for the cursor
-    this.cursorPos = null;         // last page position
+    this.lastCursorPoint = null;
+    this.cursorPos = null;
     this.dragOffset = [0, 0];
 
     this.scrollPrev = null;
     this.scrollPrevT = 0;
 
-    this.fistStart = null;
+    this.talkStart = null;      // single fist held since
+    this.openStart = null;      // open hand held since (while talking)
+    this.rockStart = null;      // rock sign held since
+    this.rockFired = false;
+    this.twoFistFrames = 0;     // frames in a row showing two fists
+    this.endStart = null;
+
     this.message = "";
     this.messageUntil = 0;
   }
@@ -66,11 +75,15 @@ export class GestureController {
     this.cursor.setViewport(viewport);
   }
 
-  /** Handle one camera frame taken at time t (seconds). Returns what to show. */
-  process(t, hand) {
+  /**
+   * Handle one camera frame taken at time t (seconds).
+   * hand     = the hand that controls the cursor (or null)
+   * allHands = every hand in view (used for the two-fists "off" gesture)
+   */
+  process(t, hand, allHands = hand ? [hand] : []) {
     const info = {
-      status: TRACKING, gesture: Gesture.NONE, rawGesture: Gesture.NONE,
-      countdown: null, message: "", cursor: this.cursorPos, events: [],
+      status: this.mode, gesture: Gesture.NONE, rawGesture: Gesture.NONE,
+      countdown: null, progress: null, message: "", cursor: this.cursorPos, events: [],
     };
     const raw = classify(hand, this.s.pinch_threshold, this.s.pinch_release_threshold,
       this.stabilizer.current === Gesture.PINCH);
@@ -78,16 +91,17 @@ export class GestureController {
     info.rawGesture = raw;
     info.gesture = gesture;
 
-    const palmX = hand ? palmCenter(hand)[0] : null;
-    const waved = this.wave.update(t, palmX, raw === Gesture.OPEN);
-
-    // 1. Fist: end the session (works in every mode)
-    if (gesture === Gesture.FIST) {
-      if (this.fistStart === null) {
-        this.fistStart = t;
+    // ---- 1. Both hands in fists: turn off (works in every mode) --------
+    const fists = allHands.filter((h) => classify(h, this.s.pinch_threshold,
+      this.s.pinch_release_threshold) === Gesture.FIST).length;
+    this.twoFistFrames = fists >= 2 ? this.twoFistFrames + 1 : 0;
+    if (this.twoFistFrames >= this.s.gesture_confirm_frames) {
+      if (this.endStart === null) {
+        this.endStart = t;
         this.endPointerActions(info);
+        this.talkStart = null;
       }
-      let remaining = this.s.fist_hold_time - (t - this.fistStart);
+      let remaining = this.s.off_hold_time - (t - this.endStart);
       if (remaining <= 0) {
         this.quitRequested = true;
         info.events.push("quit");
@@ -95,53 +109,98 @@ export class GestureController {
       }
       info.countdown = remaining;
       info.status = ENDING;
-      return this.finish(info, gesture, t);
+      return this.finish(info, Gesture.FIST, t);
     }
-    if (this.fistStart !== null) {
-      this.fistStart = null;
+    if (this.endStart !== null && fists < 2) {
+      this.endStart = null;
       this.flash("Cancelled", t);
     }
+    const secondFistComing = fists >= 2; // don't start talking if both hands are closing
 
-    // 2. Wave: toggle talking to Claude
-    if (waved) {
-      this.endPointerActions(info);
-      if (this.mode === TALKING) {
-        this.mode = TRACKING;
-        info.events.push("resume");
-        this.flash("Back to tracking", t);
-      } else {
-        this.mode = TALKING;
-        info.events.push("talk");
-        this.flash("Opening Claude...", t);
-      }
-    }
+    // ---- 2. Talking to Claude: only an open hand matters ---------------
     if (this.mode === TALKING) {
       info.status = TALKING;
+      if (gesture === Gesture.OPEN) {
+        this.openStart ??= t;
+        if (t - this.openStart >= this.s.talk_stop_hold_time) {
+          this.mode = TRACKING;
+          this.openStart = null;
+          info.events.push("stop_talk");
+          info.status = TRACKING;
+          this.flash("Stopped dictating", t);
+          this.cursor.reset(); // fresh start for the cursor
+        }
+      } else {
+        this.openStart = null;
+      }
       return this.finish(info, gesture, t);
     }
 
-    // 3. Normal tracking
-    const waveGuard = t - this.wave.lastSwingTime() < WAVE_GUARD_SECONDS;
-    const g = waveGuard && gesture !== Gesture.PINCH ? Gesture.NONE : gesture;
+    // ---- 3. Normal tracking ---------------------------------------------
+    info.status = TRACKING;
 
-    if (g !== Gesture.PINCH && this.prevGesture === Gesture.PINCH) {
+    // Fist (one hand): hold to talk to Claude
+    if (gesture === Gesture.FIST && !secondFistComing) {
+      if (this.talkStart === null) {
+        this.talkStart = t;
+        this.endPointerActions(info);
+      }
+      const held = t - this.talkStart;
+      // With two hands in view you may be about to make two fists (= off),
+      // so wait a little longer before opening Claude.
+      const needed = allHands.length >= 2
+        ? Math.max(1.5, 2.5 * this.s.talk_fist_hold_time) : this.s.talk_fist_hold_time;
+      info.progress = { kind: "talk", value: Math.min(held / needed, 1) };
+      if (held >= needed) {
+        this.mode = TALKING;
+        this.talkStart = null;
+        info.status = TALKING;
+        info.progress = null;
+        info.events.push("talk");
+        this.flash("Talk to Claude! Open your hand to stop", t, 2.5);
+      }
+      return this.finish(info, gesture, t);
+    }
+    this.talkStart = null;
+
+    // Rock sign: hold to turn music on / off (once per hold)
+    if (gesture === Gesture.ROCK) {
+      this.rockStart ??= t;
+      const held = t - this.rockStart;
+      if (!this.rockFired) {
+        info.progress = { kind: "music", value: Math.min(held / this.s.music_hold_time, 1) };
+        if (held >= this.s.music_hold_time) {
+          this.rockFired = true;
+          info.progress = null;
+          info.events.push("music");
+          this.flash("Music on/off", t);
+        }
+      }
+      return this.finish(info, gesture, t);
+    }
+    this.rockStart = null;
+    this.rockFired = false;
+
+    if (gesture !== Gesture.PINCH && this.prevGesture === Gesture.PINCH) {
       this.endPinch(t, info, hand === null); // hand vanished mid-pinch -> cancel
     }
-    if (g !== Gesture.SCROLL) this.scrollPrev = null;
+    if (gesture !== Gesture.SCROLL) this.scrollPrev = null;
 
     if (hand) {
-      if (g === Gesture.POINT) {
+      if (gesture === Gesture.POINT) {
         // Hold still while the hand changes shape or the thumb closes in for
         // a pinch, so the cursor doesn't drift just before a click.
         const aboutToPinch = pinchRatio(hand) < this.s.pinch_release_threshold;
         if (raw === Gesture.POINT && !aboutToPinch) this.moveCursor(hand.norm[INDEX_TIP], info);
-      } else if (g === Gesture.PINCH) {
-        this.handlePinch(t, hand, info);
-      } else if (g === Gesture.SCROLL) {
+      } else if (gesture === Gesture.PINCH) {
+        // (Skip frames where the fingers are already opening: the stabilizer
+        // still says "pinch" for a moment, but the thumb is moving away.)
+        if (raw === Gesture.PINCH) this.handlePinch(t, hand, info);
+      } else if (gesture === Gesture.SCROLL) {
         this.handleScroll(t, hand, info);
       }
     }
-    return this.finish(info, g, t);
+    return this.finish(info, gesture, t);
   }
 
   moveCursor(point, info) {
@@ -154,23 +213,41 @@ export class GestureController {
     info.cursor = pos;
   }
 
+  /*
+   * Pinch:
+   *   quick pinch and let go          -> click
+   *   pinch and MOVE your hand        -> drag (also selects text)
+   *   pinch and hold STILL 2 seconds  -> copy (or paste, if pointing at a text box)
+   */
   handlePinch(t, hand, info) {
     const pinchPoint = [
       (hand.norm[THUMB_TIP][0] + hand.norm[INDEX_TIP][0]) / 2,
       (hand.norm[THUMB_TIP][1] + hand.norm[INDEX_TIP][1]) / 2,
     ];
     if (this.pinchStart === null) {
-      this.pinchStart = t; // cursor freezes so the click lands where you aimed
+      this.pinchStart = t;          // cursor freezes so the click lands where you aimed
+      this.pinchOrigin = pinchPoint;
+      this.holdFired = false;
       return;
     }
     const held = t - this.pinchStart;
-    if (!this.dragging && held >= this.s.drag_hold_time && this.cursorPos) {
-      this.dragging = true;
-      this.out.press(this.cursorPos[0], this.cursorPos[1]);
-      info.events.push("drag_start");
-      this.flash("Dragging", t);
-      const base = this.lastCursorPoint ?? pinchPoint;
-      this.dragOffset = [base[0] - pinchPoint[0], base[1] - pinchPoint[1]];
+    if (!this.dragging && !this.holdFired && this.cursorPos) {
+      const moved = Math.hypot(pinchPoint[0] - this.pinchOrigin[0], pinchPoint[1] - this.pinchOrigin[1]);
+      if (moved > this.s.drag_start_distance) {
+        this.dragging = true;
+        this.out.press(this.cursorPos[0], this.cursorPos[1]);
+        info.events.push("drag_start");
+        this.flash("Dragging", t);
+        // Carry on from where the cursor is (no jump when the drag starts).
+        const base = this.lastCursorPoint ?? pinchPoint;
+        this.dragOffset = [base[0] - pinchPoint[0], base[1] - pinchPoint[1]];
+      } else if (held >= this.s.copy_paste_hold_time) {
+        this.holdFired = true;
+        this.out.hold(this.cursorPos[0], this.cursorPos[1]);
+        info.events.push("hold");
+      } else if (held >= SHOW_HOLD_RING_AFTER) {
+        info.progress = { kind: "copy", value: held / this.s.copy_paste_hold_time };
+      }
     }
     if (this.dragging) {
       this.moveCursor([pinchPoint[0] + this.dragOffset[0], pinchPoint[1] + this.dragOffset[1]], info);
@@ -183,7 +260,7 @@ export class GestureController {
     if (this.dragging) {
       this.out.release(this.cursorPos[0], this.cursorPos[1]);
       info.events.push("drag_end");
-    } else if (!cancel && this.cursorPos && held >= this.s.click_hold_time
+    } else if (!cancel && !this.holdFired && this.cursorPos && held >= this.s.click_hold_time
                && t - this.lastClick >= this.s.click_cooldown) {
       this.out.click(this.cursorPos[0], this.cursorPos[1]);
       this.lastClick = t;
@@ -192,6 +269,7 @@ export class GestureController {
     }
     this.pinchStart = null;
     this.dragging = false;
+    this.holdFired = false;
   }
 
   handleScroll(t, hand, info) {
@@ -215,8 +293,7 @@ export class GestureController {
     if (dx === 0 && dy === 0) return;
     const speed = Math.hypot(dx, dy) / dt; // camera-widths per second
     const factor = this.s.scroll_speed * (1 + this.s.scroll_acceleration * Math.min(speed, 3));
-    // Page scroll: positive dy = page moves down (you see content further down).
-    // Hand up (smaller y) -> scroll up, like the desktop version.
+    // Hand up (smaller y) -> negative -> page scrolls up.
     let sx = dx * SCROLL_PIXELS_PER_VIEW * factor;
     let sy = dy * SCROLL_PIXELS_PER_VIEW * factor;
     if (this.s.scroll_natural) { sx = -sx; sy = -sy; }
@@ -236,6 +313,7 @@ export class GestureController {
     }
     this.pinchStart = null;
     this.dragging = false;
+    this.holdFired = false;
     this.scrollPrev = null;
   }
 

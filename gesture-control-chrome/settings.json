@@ -44,20 +44,26 @@
   // Movements smaller than this many pixels are ignored (stops shaking).
   "cursor_deadzone_pixels": 2,
 
-  // The "active zone" is the yellow box on the preview. Moving your finger
-  // inside it covers the whole page, so you don't have to reach the edges
-  // of the camera view. Fractions of the camera image (0.6 = 60%).
-  // Smaller = less hand movement needed (but less precise).
-  "active_zone_width": 0.6,
-  "active_zone_height": 0.55,
+  // The "active zone": the part of the camera view that maps onto the whole
+  // page. 1.0 x 1.0 = the WHOLE camera view (your finger at the edge of the
+  // camera picture = cursor at the edge of the page). Smaller numbers (e.g.
+  // 0.6) mean less hand movement but less precision; the zone then shows as
+  // a yellow box on the preview.
+  "active_zone_width": 1.0,
+  "active_zone_height": 1.0,
   // Where the zone's centre is (0.5, 0.5 = middle). Lower y = higher up.
   "active_zone_center_x": 0.5,
-  "active_zone_center_y": 0.45,
+  "active_zone_center_y": 0.5,
 
   // Size of the on-page cursor dot, in pixels.
   "cursor_size": 22,
 
-  // ---------- Clicking (gesture 2: thumb + index pinch) ----------
+  // ---------- Pinch (gesture 2: thumb + index finger together) ----------
+  //   quick pinch                    = click
+  //   pinch and move your hand       = drag (also selects text)
+  //   pinch and hold still 2 seconds = copy what's under the cursor
+  //                                    (or PASTE, if it's a text box and
+  //                                    you've copied something before)
 
   // How close thumb and index tips must be to count as a pinch (relative to
   // hand size). Smaller = you must pinch tighter.
@@ -68,21 +74,25 @@
   // Seconds a pinch must be held before it counts (stops accidental clicks).
   "click_hold_time": 0.12,
 
-  // Hold the pinch longer than this (seconds) to "click and drag".
-  "drag_hold_time": 0.6,
-
   // Minimum seconds between two clicks.
   "click_cooldown": 0.4,
 
+  // Moving your pinched fingers further than this (fraction of the camera
+  // view) starts a drag instead of a click.
+  "drag_start_distance": 0.04,
+
+  // Seconds to hold a still pinch to copy / paste. A ring fills up on the
+  // cursor while you hold.
+  "copy_paste_hold_time": 2.0,
+
   // How clicks are made:
-  //   "simulated" = the page is told it was clicked. Works on most sites,
-  //                 no warnings. Some things (selecting text, a few
-  //                 special sites) may not respond.
   //   "real"      = real clicks through Chrome's debugging feature. Works
-  //                 on everything, but Chrome shows a bar saying
+  //                 on every website, but Chrome shows a bar saying
   //                 "Gesture Control started debugging this browser"
   //                 while it's on. That's expected - don't click Cancel.
-  "input_mode": "simulated",
+  //   "simulated" = the page is only told it was clicked. No bar, but
+  //                 many websites ignore these clicks.
+  "input_mode": "real",
 
   // ---------- Scrolling (gesture 3: index + middle fingers up) ----------
 
@@ -96,26 +106,15 @@
   // true = "natural" scrolling like a phone. false = hand up scrolls up.
   "scroll_natural": false,
 
-  // ---------- Ending the session (gesture 4: closed fist) ----------
+  // ---------- Talking to Claude (gesture 4: fist / open hand) ----------
 
-  // Seconds to hold a fist before gesture control turns off. A countdown is
-  // shown; open your hand to cancel.
-  "fist_hold_time": 2.0,
-
-  // ---------- Talking to Claude (gesture 5: wave) ----------
-
-  // How many side-to-side swings make a wave (3 = right, left, right).
-  // Higher = harder to trigger by accident.
-  "wave_min_swings": 3,
-  // ...and they must all happen within this many seconds.
-  "wave_time_window": 1.5,
-  // How far each swing must travel (fraction of camera width).
-  "wave_min_distance": 0.08,
-  // After a wave, ignore new waves for this many seconds.
-  "wave_cooldown": 2.0,
+  // Seconds to hold a fist (one hand) to open Claude and start dictating.
+  "talk_fist_hold_time": 0.6,
+  // Seconds to hold your hand open to stop dictating and get the cursor back.
+  "talk_stop_hold_time": 0.3,
 
   "talk_to_claude": {
-    // What a wave does:
+    // What a fist does:
     //   "claude_tab" = open claude.ai (or switch to it if already open)
     //   "nothing"    = only pause / resume the cursor
     // (There is no Claude desktop app for Chromebooks, so claude.ai is used.)
@@ -125,8 +124,8 @@
     "url": "https://claude.ai/new",
 
     // After opening Claude, try to press its microphone / voice button for
-    // you. If it can't find the button, it shows a note - then wave to get
-    // the cursor back and pinch the microphone button yourself.
+    // you. If it can't find the button, it shows a note - then open your
+    // hand to get the cursor back and pinch the microphone button yourself.
     "auto_start_voice": true,
 
     // Words to look for in the button's description when searching for the
@@ -134,9 +133,28 @@
     // website changes.
     "voice_button_words": ["voice", "dictat", "microphone", "speak"],
 
-    // When you wave to come back, press the voice button again to stop.
-    "stop_voice_on_resume": false
+    // When you open your hand, press Claude's stop / microphone button to
+    // stop dictating.
+    "stop_voice_on_open_hand": true,
+
+    // Words to look for when searching for the stop button.
+    "stop_button_words": ["stop", "end", "voice", "dictat", "microphone"]
   },
+
+  // ---------- Music (gesture 5: rock sign - index + pinky up) ----------
+
+  // Seconds to hold the rock sign to turn music on (or off again).
+  "music_hold_time": 1.0,
+
+  // What to play. You can also paste your own link on the extension's
+  // Setup page ("Your music link") - that one wins over this.
+  "music_url": "https://www.youtube.com/watch?v=jfKfPfyJRdk",
+
+  // ---------- Turning off (both hands in fists) ----------
+
+  // Seconds to hold BOTH hands closed in fists before gesture control turns
+  // off. A countdown is shown; open a hand to cancel.
+  "off_hold_time": 1.5,
 
   // ---------- Accuracy ----------
 

@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "Gesture Control",
-  "version": "1.0.0",
-  "description": "Control web pages with hand gestures using your webcam: move, click, drag, scroll, talk to Claude.",
-  "permissions": ["offscreen", "storage", "tabs", "scripting", "debugger"],
+  "version": "1.1.0",
+  "description": "Control web pages with hand gestures using your webcam: move, click, drag, copy and paste, scroll, talk to Claude, play music.",
+  "permissions": ["offscreen", "storage", "tabs", "scripting", "debugger", "clipboardWrite"],
   "host_permissions": ["<all_urls>"],
   "background": { "service_worker": "background.js", "type": "module" },
   "action": {

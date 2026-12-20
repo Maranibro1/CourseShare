@@ -13,6 +13,14 @@ test("active zone corners reach page edges; outside sticks to edge", () => {
   assert.deepEqual(m.mapToPage([0, 1]), [0, 767]);
 });
 
+test("default zone is the whole camera view", () => {
+  const m = new CursorMapper({ width: 1366, height: 768 }, [DEFAULTS.active_zone_center_x, DEFAULTS.active_zone_center_y],
+    [DEFAULTS.active_zone_width, DEFAULTS.active_zone_height], 0, 0);
+  assert.deepEqual(m.mapToPage([0, 0]), [0, 0]);
+  assert.deepEqual(m.mapToPage([1, 1]), [1365, 767]);
+  assert.equal(DEFAULTS.input_mode, "real");
+});
+
 test("cursor never sits exactly on a page corner (failsafe spot)", () => {
   const m = mapper();
   assert.deepEqual(m.update([0, 0]), [1, 1]);
@@ -48,11 +56,12 @@ test("shipped settings.json is valid and documents every setting", () => {
 });
 
 test("bad values are fixed with warnings", () => {
-  const { settings, warnings } = parseSettings('{"smoothing": 5, "hand": "middle", "input_mode": "magic", "smoothnes": 1,}');
+  const { settings, warnings } = parseSettings('{"smoothing": 5, "hand": "middle", "input_mode": "magic", "smoothnes": 1, "music_url": "music",}');
   assert.equal(settings.smoothing, 0.95);
   assert.equal(settings.hand, "any");
-  assert.equal(settings.input_mode, "simulated");
-  assert.equal(warnings.length, 4);
+  assert.equal(settings.input_mode, "real");
+  assert.equal(settings.music_url, DEFAULTS.music_url);
+  assert.equal(warnings.length, 5);
 });
 
 test("broken JSON reports the line", () => {

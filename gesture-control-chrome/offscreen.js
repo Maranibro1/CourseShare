@@ -32,6 +32,7 @@ const output = {
   click: (x, y) => pending.push({ type: "click", x, y }),
   press: (x, y) => pending.push({ type: "press", x, y }),
   release: (x, y) => pending.push({ type: "release", x, y }),
+  hold: (x, y) => pending.push({ type: "hold", x, y }),
   scroll: (dx, dy) => pending.push({ type: "scroll", dx, dy }),
 };
 
@@ -42,8 +43,22 @@ chrome.runtime.onMessage.addListener((msg) => {
     controller?.setViewport(viewport);
   } else if (msg.type === "stop") {
     shutdown();
+  } else if (msg.type === "copy") {
+    copyToClipboard(String(msg.text ?? ""));
   }
 });
+
+/** Put text on the Chromebook's clipboard (so Ctrl+V works everywhere too). */
+function copyToClipboard(text) {
+  const box = document.getElementById("clip");
+  box.value = text;
+  box.select();
+  try {
+    document.execCommand("copy");
+  } catch (e) {
+    console.warn("Could not copy to the clipboard:", e);
+  }
+}
 
 function shutdown() {
   running = false;
@@ -121,24 +136,30 @@ function autoTune(ms) {
   }
 }
 
-/** Pick the hand we should follow from MediaPipe's result. */
+/**
+ * Pick the hand we should follow from MediaPipe's result.
+ * Returns { hand, all }: `all` is every hand in view (for "both fists = off").
+ */
 function pickHand(result, w, h) {
   const handednesses = result.handedness ?? result.handednesses ?? [];
   let best = null;
   let bestScore = -1;
+  const all = [];
   result.landmarks.forEach((landmarks, i) => {
     const cat = handednesses[i]?.[0];
     let label = cat?.categoryName ?? "Right";
     // MediaPipe's labels assume a mirrored (selfie) image.
     if (!settings.mirror_camera) label = label === "Right" ? "Left" : "Right";
+    const hand = Hand.fromNormalized(landmarks, w, h, label);
+    all.push(hand);
     if (settings.hand !== "any" && label.toLowerCase() !== settings.hand) return;
     const score = cat?.score ?? 0;
     if (score > bestScore) {
-      best = Hand.fromNormalized(landmarks, w, h, label);
+      best = hand;
       bestScore = score;
     }
   });
-  return best;
+  return { hand: best, all };
 }
 
 let fps = 0;
@@ -163,9 +184,9 @@ function processFrame(source) {
   if (dt > 0) fps = fps ? 0.9 * fps + 0.1 / dt : 1 / dt;
 
   const result = landmarker.detectForVideo(work, now);
-  const hand = pickHand(result, w, h);
+  const { hand, all } = pickHand(result, w, h);
   pending.length = 0;
-  const info = controller.process(now / 1000, hand);
+  const info = controller.process(now / 1000, hand, all);
 
   // Small JPEG of the camera for the preview box (every other frame).
   let image = null;
@@ -183,6 +204,8 @@ function processFrame(source) {
       status: info.status,
       gesture: info.gesture,
       countdown: info.countdown,
+      progress: info.progress,
+      hands: all.length,
       message: info.message,
       cursor: info.cursor,
       fps: Math.round(fps * 10) / 10,

@@ -59,5 +59,28 @@ $("start").addEventListener("click", async () => {
     + "Switch to any other tab and it follows you.";
 });
 
+// ---- Music link (saved in the extension; wins over settings.json) ----
+const DEFAULT_MUSIC = (await loadSettings(chrome.runtime.getURL("settings.json"))).settings.music_url;
+
+async function showMusic() {
+  const { musicUrl } = await chrome.storage.local.get("musicUrl");
+  $("music-url").value = musicUrl || "";
+  $("music-url").placeholder = DEFAULT_MUSIC;
+  $("music-note").textContent = musicUrl ? "Using your link." : "Using the default music (lofi radio). Leave empty to keep it.";
+}
+
+$("save-music").addEventListener("click", async () => {
+  const value = $("music-url").value.trim();
+  if (value && !/^https?:\/\//.test(value)) {
+    $("music-note").textContent = "That doesn't look like a link. It should start with https://";
+    return;
+  }
+  if (value) await chrome.storage.local.set({ musicUrl: value });
+  else await chrome.storage.local.remove("musicUrl");
+  await showMusic();
+  $("music-note").textContent = value ? "Saved! Make the 🤘 rock sign to play it." : "Back to the default music.";
+});
+
 showProblems();
 refreshCameraState();
+showMusic();

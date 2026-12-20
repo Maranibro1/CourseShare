@@ -1,12 +1,13 @@
 /*
  * Background "manager". It:
- *  - starts/stops a session (toolbar button, Alt+Shift+G, fist, Q key,
+ *  - starts/stops a session (toolbar button, Alt+Shift+G, both fists, Q key,
  *    or moving the real mouse into a page corner),
  *  - runs the hidden camera page (offscreen.html),
  *  - passes each frame's result to the tab you're looking at (content.js),
- *  - opens Claude when you wave,
- *  - in "real" input mode, makes genuine clicks/scrolls via Chrome's
- *    debugger feature.
+ *  - opens Claude and starts dictation when you make a fist,
+ *  - copies / pastes when you hold a pinch, plays music on the rock sign,
+ *  - in "real" input mode (the default), makes genuine clicks/scrolls via
+ *    Chrome's debugger feature, which works on every website.
  */
 
 import { loadSettings } from "./lib/settings.js";
@@ -24,7 +25,7 @@ const state = {
   activeTabId: null,
   shownTabs: new Set(),     // tabs currently showing the overlay
   lastStatus: null,
-  debuggerTabId: null,      // "real" mode: tab the debugger is attached to
+  debuggerTabs: new Set(),  // "real" mode: tabs the debugger is attached to
   mouseDown: false,
   lastCursor: null,
   voiceClicked: false,
@@ -121,12 +122,13 @@ async function start() {
   if (!(await hasOffscreen())) {
     await chrome.offscreen.createDocument({
       url: OFFSCREEN_PATH,
-      reasons: ["USER_MEDIA"],
-      justification: "Reads the webcam to recognise hand gestures.",
+      reasons: ["USER_MEDIA", "CLIPBOARD"],
+      justification: "Reads the webcam to recognise hand gestures, and copies text you pick with a gesture.",
     });
   }
   await chrome.storage.session.set({ running: true });
   setBadge("Tracking");
+  if (state.settings.input_mode === "real") attachDebugger(state.activeTabId);
 }
 
 async function stop(reason = "") {
@@ -137,6 +139,7 @@ async function stop(reason = "") {
     await sendToOffscreen({ type: "stop" });
     await chrome.offscreen.closeDocument().catch(() => {});
   }
+  if (wasRunning && state.voiceClicked) await stopTalking().catch(() => {});
   await releaseMouseIfHeld();
   await detachDebugger();
   for (const tabId of state.shownTabs) sendToTab(tabId, { type: "hide", reason });
@@ -165,37 +168,51 @@ async function activateTab(tabId) {
     const vp = await sendToTab(tabId, { type: "getViewport" });
     if (vp?.width) sendToOffscreen({ type: "viewport", width: vp.width, height: vp.height });
   }
+  if (state.running && state.settings?.input_mode === "real") attachDebugger(tabId);
 }
 
 // ------------------------------------------------- "real" input (debugger)
 
+/*
+ * Chrome's debugger lets the extension make the same clicks a real mouse
+ * would, so every website responds. Chrome shows a "started debugging this
+ * browser" bar while it's attached - that's expected.
+ */
+const attaching = new Map();
 async function attachDebugger(tabId) {
-  if (state.debuggerTabId === tabId) return true;
-  await detachDebugger();
-  try {
-    await chrome.debugger.attach({ tabId }, "1.3");
-    state.debuggerTabId = tabId;
-    return true;
-  } catch {
-    return false; // e.g. chrome:// pages, or another debugger is attached
+  if (tabId == null) return false;
+  if (state.debuggerTabs.has(tabId)) return true;
+  if (!attaching.has(tabId)) {
+    attaching.set(tabId, chrome.debugger.attach({ tabId }, "1.3")
+      .then(() => { state.debuggerTabs.add(tabId); return true; })
+      .catch((e) => {
+        if (/already attached/i.test(String(e?.message))) { state.debuggerTabs.add(tabId); return true; }
+        return false; // e.g. chrome:// pages, the Web Store, or another debugger
+      })
+      .finally(() => attaching.delete(tabId)));
+  }
+  return attaching.get(tabId);
+}
+
+async function detachDebugger(tabId = null) {
+  const tabs = tabId == null ? [...state.debuggerTabs] : [tabId];
+  for (const id of tabs) {
+    state.debuggerTabs.delete(id);
+    await chrome.debugger.detach({ tabId: id }).catch(() => {});
   }
 }
 
-async function detachDebugger() {
-  if (state.debuggerTabId == null) return;
-  const tabId = state.debuggerTabId;
-  state.debuggerTabId = null;
-  await chrome.debugger.detach({ tabId }).catch(() => {});
+async function debuggerCommand(tabId, method, params) {
+  if (!(await attachDebugger(tabId))) return null;
+  try {
+    return (await chrome.debugger.sendCommand({ tabId }, method, params)) ?? {};
+  } catch {
+    return null;
+  }
 }
 
 async function realMouse(tabId, params) {
-  if (!(await attachDebugger(tabId))) return false;
-  try {
-    await chrome.debugger.sendCommand({ tabId }, "Input.dispatchMouseEvent", params);
-    return true;
-  } catch {
-    return false;
-  }
+  return (await debuggerCommand(tabId, "Input.dispatchMouseEvent", params)) !== null;
 }
 
 /** Perform one command with genuine input events. Returns false if not possible. */
@@ -229,18 +246,19 @@ async function realCommand(tabId, cmd) {
 async function releaseMouseIfHeld() {
   if (!state.mouseDown) return;
   state.mouseDown = false;
-  if (state.debuggerTabId != null && state.lastCursor) {
+  if (state.debuggerTabs.has(state.activeTabId) && state.lastCursor) {
     const [x, y] = state.lastCursor;
-    await realMouse(state.debuggerTabId, { type: "mouseReleased", x, y, button: "left", buttons: 0, clickCount: 1 });
+    await realMouse(state.activeTabId, { type: "mouseReleased", x, y, button: "left", buttons: 0, clickCount: 1 });
   }
 }
 
 chrome.debugger.onDetach.addListener((source, reason) => {
-  if (source.tabId === state.debuggerTabId) state.debuggerTabId = null;
+  state.debuggerTabs.delete(source.tabId);
   if (reason === "canceled_by_user" && state.running) {
     // The user clicked "Cancel" on Chrome's debugging bar: fall back to
     // simulated clicks for the rest of this session.
     state.settings.input_mode = "simulated";
+    detachDebugger();
     sendToTab(state.activeTabId, { type: "notice", text: "Real clicks were cancelled - using simulated clicks." });
   }
 });
@@ -252,7 +270,8 @@ async function waitForTabLoaded(tabId, timeoutMs = 15000) {
   while (Date.now() - startTime < timeoutMs) {
     const tab = await chrome.tabs.get(tabId).catch(() => null);
     if (!tab) return false;
-    if (tab.status === "complete") return true;
+    // (A brand-new tab is briefly "complete" on a blank page first.)
+    if (tab.status === "complete" && !tab.pendingUrl && tab.url && tab.url !== "about:blank") return true;
     await sleep(250);
   }
   return false;
@@ -287,7 +306,7 @@ async function startTalking() {
   } else {
     sendToTab(tab.id, {
       type: "notice",
-      text: "Couldn't find Claude's microphone button. Wave to get the cursor back and pinch it yourself.",
+      text: "Couldn't find Claude's microphone button. Open your hand to get the cursor back and pinch it yourself.",
       seconds: 6,
     });
   }
@@ -296,18 +315,137 @@ async function startTalking() {
 async function stopTalking() {
   const settings = await getSettings();
   const cfg = settings.talk_to_claude;
-  if (!state.voiceClicked || !cfg.stop_voice_on_resume) {
+  if (!state.voiceClicked || !cfg.stop_voice_on_open_hand) {
     state.voiceClicked = false;
     return;
   }
   state.voiceClicked = false;
-  const result = await sendToTab(state.activeTabId, {
-    type: "findVoiceButton", words: cfg.voice_button_words, press: settings.input_mode !== "real", quick: true,
+  // Claude's tab (it may not be the one you're looking at any more).
+  const origin = new URL(cfg.url).origin;
+  const [tab] = await chrome.tabs.query({ url: `${origin}/*` });
+  const tabId = tab?.id ?? state.activeTabId;
+  const real = settings.input_mode === "real";
+  const result = await sendToTab(tabId, {
+    type: "findVoiceButton", words: [...cfg.stop_button_words], press: !real, quick: true,
   });
-  if (result?.found && settings.input_mode === "real") {
-    await realCommand(state.activeTabId, { type: "click", x: result.x, y: result.y });
+  if (result?.found && real) await realCommand(tabId, { type: "click", x: result.x, y: result.y });
+  sendToTab(state.activeTabId, { type: "notice", text: result?.found ? "Dictation stopped." : "Cursor back." });
+}
+
+// ------------------------------------------------------- copy / paste
+
+/** Remember a copied item (kept until you copy something else) + system clipboard. */
+async function saveClip(text) {
+  await chrome.storage.local.set({ clip: text });
+  await sendToOffscreen({ type: "copy", text });
+}
+
+const preview = (text) => {
+  const one = text.replace(/\s+/g, " ").trim();
+  return one.length > 40 ? `${one.slice(0, 40)}...` : one;
+};
+
+/*
+ * Pinch held still for 2 seconds:
+ *   - text selected on the page        -> copy it
+ *   - pointing at a text box, and you've copied something before -> paste it
+ *   - otherwise copy what's under the cursor (link, picture address, text)
+ */
+async function handleHold(tabId, x, y) {
+  const settings = await getSettings();
+  const info = await sendToTab(tabId, { type: "inspectAt", x, y });
+  if (!info) {
+    sendToTab(tabId, { type: "notice", text: "Copy / paste doesn't work on this page." });
+    return;
+  }
+  const { clip } = await chrome.storage.local.get("clip");
+  if (info.selection) {
+    await saveClip(info.selection);
+    sendToTab(tabId, { type: "notice", text: `Copied: "${preview(info.selection)}"` });
+  } else if (info.editable && clip) {
+    let ok = false;
+    if (settings.input_mode === "real") {
+      // A real click puts the typing cursor there, then the text is typed in.
+      await realCommand(tabId, { type: "click", x, y });
+      ok = (await debuggerCommand(tabId, "Input.insertText", { text: clip })) !== null;
+    }
+    if (!ok) ok = (await sendToTab(tabId, { type: "pasteText", x, y, text: clip }))?.ok;
+    sendToTab(tabId, { type: "notice", text: ok ? `Pasted: "${preview(clip)}"` : "Couldn't paste here." });
+  } else if (info.text) {
+    await saveClip(info.text);
+    const what = { link: "link", image: "picture address", field: "text box", text: "text" }[info.kind] ?? "text";
+    sendToTab(tabId, { type: "notice", text: `Copied ${what}: "${preview(info.text)}"` });
+  } else {
+    sendToTab(tabId, { type: "notice", text: info.editable ? "Nothing copied yet - copy something first." : "Nothing to copy here." });
   }
 }
+
+// --------------------------------------------------------------- music
+
+const MUSIC_PLAY_SCRIPT = `(async () => {
+  for (let i = 0; i < 40; i++) {
+    const media = [...document.querySelectorAll("video, audio")]
+      .sort((a, b) => (b.duration || 0) - (a.duration || 0))[0];
+    if (media) {
+      media.muted = false;
+      if (media.volume === 0) media.volume = 0.7;
+      try { await media.play(); } catch (e) {}
+      if (!media.paused) return "playing";
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  return "not found";
+})()`;
+
+/** Rock sign: start the music in a background tab, or stop it if it's playing. */
+async function toggleMusic() {
+  const settings = await getSettings();
+  const { musicTabId } = await chrome.storage.session.get("musicTabId");
+  const existing = musicTabId != null ? await chrome.tabs.get(musicTabId).catch(() => null) : null;
+  if (existing) {
+    await chrome.storage.session.remove("musicTabId");
+    await chrome.tabs.remove(existing.id).catch(() => {});
+    sendToTab(state.activeTabId, { type: "notice", text: "Music off." });
+    return;
+  }
+  const { musicUrl } = await chrome.storage.local.get("musicUrl");
+  const url = /^https?:\/\//.test(musicUrl ?? "") ? musicUrl : settings.music_url;
+  const backTo = state.activeTabId;
+  sendToTab(backTo, { type: "notice", text: "Starting music..." });
+
+  // Chrome won't start sound in a tab you've never looked at, so the music
+  // tab is shown for a moment, started, then you're taken back.
+  const tab = await chrome.tabs.create({ url, active: true });
+  await chrome.storage.session.set({ musicTabId: tab.id });
+  await waitForTabLoaded(tab.id);
+  let result = null;
+  for (let attempt = 0; attempt < 4 && result?.result?.value !== "playing"; attempt++) {
+    if (attempt) await sleep(800); // the page may still be redirecting
+    result = await debuggerCommand(tab.id, "Runtime.evaluate", {
+      expression: MUSIC_PLAY_SCRIPT, awaitPromise: true, userGesture: true, returnByValue: true,
+    });
+  }
+  await detachDebugger(tab.id);
+  const playing = result?.result?.value === "playing";
+  if (backTo != null) {
+    const back = await chrome.tabs.get(backTo).catch(() => null);
+    if (back) {
+      await chrome.tabs.update(backTo, { active: true });
+      await chrome.windows.update(back.windowId, { focused: true }).catch(() => {});
+    }
+  }
+  sendToTab(backTo ?? tab.id, {
+    type: "notice",
+    text: playing ? "Music on! Rock sign again to stop." : "Music tab opened - if it isn't playing, press play there.",
+    seconds: 4,
+  });
+}
+
+chrome.tabs.onRemoved.addListener(async (tabId) => {
+  state.debuggerTabs.delete(tabId);
+  const { musicTabId } = await chrome.storage.session.get("musicTabId");
+  if (musicTabId === tabId) chrome.storage.session.remove("musicTabId");
+});
 
 // ------------------------------------------------------------- messages
 
@@ -317,7 +455,8 @@ async function handleFrame(msg) {
   const tabId = state.activeTabId;
   setBadge(msg.view.status);
 
-  let commands = msg.commands;
+  let commands = msg.commands.filter((c) => c.type !== "hold");
+  const holds = msg.commands.filter((c) => c.type === "hold");
   if (settings.input_mode === "real" && commands.length) {
     const leftover = [];
     for (const cmd of commands) {
@@ -338,10 +477,12 @@ async function handleFrame(msg) {
     if (ok) state.shownTabs.add(tabId);
   }
 
+  for (const hold of holds) await handleHold(tabId, hold.x, hold.y);
   for (const event of msg.events) {
-    if (event === "quit") await stop("Fist held - session ended.");
+    if (event === "quit") await stop("Both fists held.");
     else if (event === "talk") startTalking();
-    else if (event === "resume") stopTalking();
+    else if (event === "stop_talk") stopTalking();
+    else if (event === "music") toggleMusic().catch((e) => console.warn("music", e));
   }
 }
 
@@ -434,4 +575,4 @@ chrome.runtime.onInstalled.addListener((details) => {
 })();
 
 // Handles used by the automated tests (tests/e2e.mjs). Not needed in normal use.
-globalThis.__gestureControl = { start, stop, state, queueFrame, startTalking };
+globalThis.__gestureControl = { start, stop, state, queueFrame, startTalking, toggleMusic, handleHold };

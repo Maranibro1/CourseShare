@@ -1,8 +1,10 @@
 /*
  * Runs inside every web page. While Gesture Control is on it:
- *  - draws the cursor dot and the small preview box (camera, hand outline,
- *    yellow active zone, status, gesture, FPS, fist countdown),
+ *  - draws the cursor dot (with a ring that fills while you hold a gesture)
+ *    and the small preview box (camera, hand outline, status, gesture, FPS,
+ *    "turning off" countdown),
  *  - performs clicks, drags and scrolling at the cursor ("simulated" mode),
+ *  - finds what's under the cursor for copy / paste,
  *  - stops everything if you press Q, or move your real mouse into a corner
  *    of the page (emergency stop).
  * The overlay ignores the real mouse, so it never blocks the page.
@@ -26,13 +28,20 @@
   let pressedTarget = null;
   let hoverTarget = null;
   let noticeTimer = null;
+  let cameraBusy = false;
+  const PROGRESS_LABELS = { copy: "Hold to copy / paste", talk: "Talk to Claude", music: "Music" };
 
   // ------------------------------------------------------------ overlay
 
   function buildUI() {
-    const host = document.createElement("div");
+    // A custom tag name so the website's own styles don't affect it.
+    const host = document.createElement("gesture-control-overlay");
     host.setAttribute("data-gesture-control", "");
-    host.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:2147483647;";
+    host.style.cssText = "all:initial !important;position:fixed !important;inset:0 !important;"
+      + "width:100vw !important;height:100vh !important;max-width:none !important;max-height:none !important;"
+      + "margin:0 !important;padding:0 !important;border:0 !important;background:transparent !important;"
+      + "overflow:visible !important;pointer-events:none !important;z-index:2147483647 !important;"
+      + "display:block !important;";
     const root = host.attachShadow({ mode: "open" });
     root.innerHTML = `
       <style>
@@ -43,6 +52,14 @@
           transform: translate(-50%,-50%); display: none; transition: background .1s; }
         .cursor.pinch { background: rgba(255,214,0,.95); transform: translate(-50%,-50%) scale(.75); }
         .cursor.paused { background: rgba(47,155,255,.7); }
+        .ring { position: fixed; left: 0; top: 0; transform: translate(-50%,-50%) rotate(-90deg);
+          display: none; overflow: visible; }
+        .ring circle { fill: none; stroke-width: 5; }
+        .ring .track { stroke: rgba(0,0,0,.35); }
+        .ring .fill { stroke: #ffd400; stroke-linecap: round; }
+        .ringlabel { position: fixed; left: 0; top: 0; transform: translateX(-50%); display: none;
+          background: rgba(0,0,0,.75); color: #fff; font-size: 12px; padding: 2px 7px;
+          border-radius: 9px; white-space: nowrap; }
         .panel { position: fixed; background: #1e1e1e; color: #fff; border-radius: 10px;
           overflow: hidden; box-shadow: 0 4px 18px rgba(0,0,0,.45); font-size: 12px; }
         .bar { padding: 5px 8px; line-height: 1.35; }
@@ -51,13 +68,17 @@
         .status { font-weight: 600; }
         .muted { color: #bbb; }
         .stage { position: relative; background: #333; }
-        .stage img, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+        .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
         .countdown { position: absolute; inset: 0; display: none; flex-direction: column;
           align-items: center; justify-content: center; background: rgba(0,0,0,.45); }
         .countdown b { font-size: 26px; color: #ff6b6b; }
         .notice { padding: 6px 8px; background: #fff4c2; color: #222; display: none; }
         .hint { padding: 3px 8px 5px; color: #999; font-size: 10.5px; }
       </style>
+      <svg class="ring" width="60" height="60" viewBox="0 0 60 60">
+        <circle class="track" cx="30" cy="30" r="24"></circle>
+        <circle class="fill" cx="30" cy="30" r="24" stroke-dasharray="0 151"></circle></svg>
+      <div class="ringlabel"></div>
       <div class="cursor"></div>
       <div class="panel">
         <div class="bar">
@@ -65,18 +86,24 @@
             <span class="muted fps"></span></div>
           <div class="muted gesture">Gesture: -</div>
         </div>
-        <div class="stage"><img alt=""><canvas></canvas>
-          <div class="countdown"><b>Closing in 2.0s</b><span>open your hand to cancel</span></div></div>
+        <div class="stage"><canvas class="cam"></canvas><canvas class="skeleton"></canvas>
+          <div class="countdown"><b>Turning off in 1.5s</b><span>open a hand to cancel</span></div></div>
         <div class="notice"></div>
-        <div class="hint">Q = quit &nbsp;·&nbsp; real mouse to a corner = emergency stop</div>
+        <div class="hint">✊✊ both fists or Q = turn off &nbsp;·&nbsp; ✊ talk &nbsp;·&nbsp; 🤘 music</div>
       </div>`;
     document.documentElement.appendChild(host);
+    // Put the overlay in the browser's "top layer", above the website's own
+    // pop-ups and menus (older Chrome: the high z-index above does the job).
+    try {
+      host.popover = "manual";
+      host.showPopover();
+    } catch { /* not supported */ }
     const $ = (sel) => root.querySelector(sel);
     return {
       host, cursor: $(".cursor"), panel: $(".panel"), status: $(".status"), dot: $(".dot"),
-      fps: $(".fps"), gesture: $(".gesture"), stage: $(".stage"), img: $(".stage img"),
-      canvas: $(".stage canvas"), countdown: $(".countdown"), countdownText: $(".countdown b"),
-      notice: $(".notice"),
+      fps: $(".fps"), gesture: $(".gesture"), stage: $(".stage"), cam: $(".cam"),
+      canvas: $(".skeleton"), countdown: $(".countdown"), countdownText: $(".countdown b"),
+      notice: $(".notice"), ring: $(".ring"), ringFill: $(".ring .fill"), ringLabel: $(".ringlabel"),
     };
   }
 
@@ -111,13 +138,15 @@
     if (c.width !== w) { c.width = w; c.height = h; }
     const ctx = c.getContext("2d");
     ctx.clearRect(0, 0, w, h);
-    if (view.image) ui.img.src = view.image;
-    ui.img.style.display = preview.showCamera ? "" : "none";
+    ui.cam.style.display = preview.showCamera ? "" : "none";
+    if (view.image && preview.showCamera) drawCamera(view.image, w, h);
 
-    const [x0, y0, x1, y1] = view.zone; // active zone
-    ctx.strokeStyle = "#ffd700";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(x0 * w, y0 * h, (x1 - x0) * w, (y1 - y0) * h);
+    const [x0, y0, x1, y1] = view.zone; // active zone (only drawn if smaller than the view)
+    if (x1 - x0 < 0.99 || y1 - y0 < 0.99) {
+      ctx.strokeStyle = "#ffd700";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x0 * w, y0 * h, (x1 - x0) * w, (y1 - y0) * h);
+    }
 
     if (view.landmarks) { // hand skeleton
       const pts = view.landmarks.map(([x, y]) => [x * w, y * h]);
@@ -133,6 +162,29 @@
     }
   }
 
+  /*
+   * Draw the camera picture. (It's decoded by hand rather than shown with an
+   * <img>, because some websites' security rules block such pictures.)
+   */
+  async function drawCamera(dataUrl, w, h) {
+    if (cameraBusy) return;
+    cameraBusy = true;
+    try {
+      const bin = atob(dataUrl.slice(dataUrl.indexOf(",") + 1));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/jpeg" }));
+      if (ui) {
+        const cam = ui.cam;
+        if (cam.width !== w) { cam.width = w; cam.height = h; }
+        cam.getContext("2d").drawImage(bitmap, 0, 0, w, h);
+      }
+      bitmap.close();
+    } catch { /* skip this picture */ } finally {
+      cameraBusy = false;
+    }
+  }
+
   function render(view, preview) {
     ensureUI();
     placePanel(preview);
@@ -141,13 +193,14 @@
     ui.status.style.color = colour;
     ui.dot.style.background = colour;
     ui.fps.textContent = `FPS ${view.fps.toFixed(1)}`;
-    const who = view.handedness ? ` [${view.handedness} hand]` : " (no hand seen)";
+    const who = view.handedness
+      ? ` [${view.hands > 1 ? `${view.hands} hands` : `${view.handedness} hand`}]` : " (no hand seen)";
     ui.gesture.textContent = `Gesture: ${view.gesture}${who}`;
     drawPreview(view, preview);
 
     if (view.countdown != null) {
       ui.countdown.style.display = "flex";
-      ui.countdownText.textContent = `Closing in ${Math.max(view.countdown, 0).toFixed(1)}s`;
+      ui.countdownText.textContent = `Turning off in ${Math.max(view.countdown, 0).toFixed(1)}s`;
     } else {
       ui.countdown.style.display = "none";
     }
@@ -165,6 +218,23 @@
       dot.classList.toggle("pinch", view.gesture === "Pinch (click)");
       dot.classList.toggle("paused", view.status === "Talking to Claude");
     }
+    drawProgress(view.progress, preview.cursorSize);
+  }
+
+  /** The ring around the cursor that fills up while you hold a gesture. */
+  function drawProgress(progress, cursorSize) {
+    const show = progress && cursor && progress.value > 0;
+    ui.ring.style.display = ui.ringLabel.style.display = show ? "block" : "none";
+    if (!show) return;
+    const size = cursorSize + 26;
+    ui.ring.setAttribute("width", size);
+    ui.ring.setAttribute("height", size);
+    ui.ring.style.left = ui.ringLabel.style.left = `${cursor[0]}px`;
+    ui.ring.style.top = `${cursor[1]}px`;
+    ui.ringLabel.style.top = `${cursor[1] + size / 2 + 4}px`;
+    const length = 2 * Math.PI * 24;
+    ui.ringFill.setAttribute("stroke-dasharray", `${Math.min(progress.value, 1) * length} ${length}`);
+    ui.ringLabel.textContent = PROGRESS_LABELS[progress.kind] ?? "";
   }
 
   function showNotice(text, seconds = 3) {
@@ -311,6 +381,84 @@
     }
   }
 
+  // ------------------------------------------------------ copy / paste
+
+  const TEXT_INPUT = /^(text|search|url|tel|email|password|number|)$/i;
+
+  /** The text box at an element, if any (input, textarea or editable area). */
+  function editableAt(el) {
+    for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
+      if (e.tagName === "TEXTAREA" && !e.readOnly && !e.disabled) return e;
+      if (e.tagName === "INPUT" && TEXT_INPUT.test(e.type) && !e.readOnly && !e.disabled) return e;
+      if (e.isContentEditable) return e;
+    }
+    return null;
+  }
+
+  function selectedText() {
+    const active = deepActiveElement();
+    if (active && /^(INPUT|TEXTAREA)$/.test(active.tagName)) {
+      try {
+        const { selectionStart: a, selectionEnd: b } = active;
+        if (a != null && b != null && b > a) return active.value.slice(a, b);
+      } catch { /* some inputs have no selection */ }
+    }
+    return String(window.getSelection?.() ?? "");
+  }
+
+  function deepActiveElement() {
+    let a = document.activeElement;
+    while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
+    return a;
+  }
+
+  /** What would be copied / pasted at a point. */
+  function inspectAt(x, y) {
+    const selection = selectedText().trim() ? selectedText() : "";
+    const hit = elementAt(x, y);
+    const el = hit?.el;
+    const editable = el ? editableAt(el) : null;
+    let text = "", kind = "";
+    if (editable) {
+      text = editable.value ?? editable.innerText ?? "";
+      kind = "field";
+    } else if (el) {
+      const link = el.closest?.("a[href]");
+      const img = el.closest?.("img");
+      if (img?.src) { text = img.currentSrc || img.src; kind = "image"; }
+      else if (link) { text = link.href; kind = "link"; }
+      else {
+        for (let e = el; e && e !== document.body; e = e.parentElement) {
+          const t = (e.innerText ?? "").trim();
+          if (t) { text = t.slice(0, 5000); kind = "text"; break; }
+        }
+      }
+    }
+    return { selection, editable: !!editable, text, kind };
+  }
+
+  /** Paste text into the text box at a point ("simulated" mode). */
+  function pasteText(x, y, text) {
+    const hit = elementAt(x, y);
+    const box = hit ? editableAt(hit.el) : null;
+    if (!box) return { ok: false };
+    if (deepActiveElement() !== box) {
+      simulatedClick(x, y);
+      box.focus({ preventScroll: true });
+    }
+    const doc = box.ownerDocument;
+    let ok = false;
+    try { ok = doc.execCommand("insertText", false, text); } catch { ok = false; }
+    if (!ok && "value" in box) {
+      const start = box.selectionStart ?? box.value.length;
+      const end = box.selectionEnd ?? start;
+      box.setRangeText(text, start, end, "end");
+      box.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
+      ok = true;
+    }
+    return { ok };
+  }
+
   // ------------------------------------------- Claude's voice button
 
   function describe(el) {
@@ -409,6 +557,12 @@
         } else {
           hideUI();
         }
+        break;
+      case "inspectAt":
+        sendResponse(inspectAt(msg.x, msg.y));
+        break;
+      case "pasteText":
+        sendResponse(pasteText(msg.x, msg.y, msg.text));
         break;
       case "findVoiceButton":
         handleFindVoiceButton(msg).then(sendResponse);

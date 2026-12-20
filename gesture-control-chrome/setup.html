@@ -36,22 +36,36 @@
     </section>
 
     <section class="box">
-      <h2>The 5 gestures</h2>
+      <h2>The gestures</h2>
       <table>
-        <tr><td class="g">☝️</td><td><b>Index finger up</b>, move your hand</td><td>Moves the cursor dot</td></tr>
-        <tr><td class="g">🤏</td><td><b>Pinch</b> thumb + index</td><td>Quick = <b>click</b>. Hold ~0.6 s = <b>drag</b>, open to drop</td></tr>
+        <tr><td class="g">☝️</td><td><b>Index finger up</b>, move your hand</td><td>Moves the cursor. Your whole camera view = the whole page.</td></tr>
+        <tr><td class="g">🤏</td><td><b>Quick pinch</b> (thumb + index tap)</td><td><b>Click</b></td></tr>
+        <tr><td class="g">🤏</td><td><b>Pinch and move</b></td><td><b>Drag</b> (or select text). Open your fingers to let go.</td></tr>
+        <tr><td class="g">🤏</td><td><b>Pinch and hold still 2 s</b>, then let go</td><td><b>Copy</b> (selected text, a link, or the text under the cursor).
+          On a text box: <b>paste</b> what you copied. Your copy is kept until you copy something else.</td></tr>
         <tr><td class="g">✌️</td><td><b>Index + middle up</b>, move</td><td><b>Scroll</b> up, down, left, right (further/faster = more)</td></tr>
-        <tr><td class="g">✊</td><td><b>Fist</b> (thumb tucked in), hold 2 s</td><td><b>Turns Gesture Control off</b> (countdown; open your hand to cancel)</td></tr>
-        <tr><td class="g">👋</td><td><b>Wave</b> open hand side to side</td><td><b>Opens Claude</b> and starts voice; cursor pauses. <b>Wave again</b> to come back</td></tr>
+        <tr><td class="g">✊</td><td><b>Fist</b> (one hand)</td><td><b>Talk to Claude</b>: opens Claude and starts dictation. The cursor pauses.</td></tr>
+        <tr><td class="g">🖐️</td><td><b>Open hand</b> (while talking)</td><td><b>Stops dictating</b> and brings the cursor back</td></tr>
+        <tr><td class="g">🤘</td><td><b>Rock sign</b> (index + pinky up), hold 1 s</td><td><b>Music</b> on / off (plays in a background tab)</td></tr>
+        <tr><td class="g">✊✊</td><td><b>Both hands in fists</b>, hold 1.5 s</td><td><b>Turns Gesture Control off</b> (countdown; open a hand to cancel)</td></tr>
       </table>
-      <p class="muted">Keep your hand inside the yellow box on the preview - it covers the whole page.
-        To click precisely: point, hold still, then pinch.</p>
+      <p class="muted">A ring fills up around the cursor while you hold a gesture. To click precisely: point, hold still, then pinch.</p>
+    </section>
+
+    <section class="box">
+      <h2>Your music link</h2>
+      <p>Paste a YouTube (or any music) link here. The 🤘 rock sign will play it.</p>
+      <div class="row">
+        <input id="music-url" type="url" placeholder="https://www.youtube.com/watch?v=...">
+        <button id="save-music" class="primary">Save</button>
+      </div>
+      <span id="music-note" class="muted"></span>
     </section>
 
     <section class="box">
       <h2>Stopping</h2>
       <ul>
-        <li>Make a <b>fist</b> for 2 seconds, or click the ✋ button again, or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd>.</li>
+        <li>Make <b>fists with both hands</b> for 1.5 seconds, or click the ✋ button again, or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd>.</li>
         <li>Press <kbd>Q</kbd> (when you're not typing in a text box).</li>
         <li><b>Emergency stop:</b> move your real mouse / touchpad pointer into any corner of the page.</li>
       </ul>
@@ -60,6 +74,10 @@
     <section class="box">
       <h2>Good to know</h2>
       <ul>
+        <li>While it's on, Chrome shows a bar saying <b>"Gesture Control started debugging this browser"</b>.
+          That's how it makes real clicks that work on every website. It's expected - don't click Cancel
+          (if you do, clicks still work on most sites).</li>
+        <li>When music starts, its tab shows for a moment, then you're taken back.</li>
         <li>It works on normal web pages. Chrome doesn't allow extensions on its own pages
           (like <code>chrome://</code> settings or the Chrome Web Store), or outside Chrome (Files app, Settings).</li>
         <li>To change speed, smoothing, click timing and more, edit <code>settings.json</code> in the extension folder
