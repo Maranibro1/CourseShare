@@ -75,9 +75,26 @@ details.more summary{cursor:pointer;color:#fff;font-weight:600;min-height:32px}
 details.more ul{margin:6px 0 0;padding-left:18px}
 details.more b{color:var(--gold);font-weight:600}
 #endS{color:#cfd4de}
+.acct{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:14px;color:#cfd4de;margin:10px 0 0}
+.acct b{color:#fff}
+.lnk{background:none;color:var(--gold);padding:4px 2px;min-height:36px;text-decoration:underline;text-underline-offset:3px}
+.form{text-align:left}
+.form label{display:block;font-size:14px;color:#cfd4de;margin:12px 0}
+.ov input{width:100%;font:16px Inter,system-ui,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.22);background:#0b0e15;color:var(--ink);margin-top:4px;min-height:44px}
+.ov input:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+#joinForm{flex-wrap:nowrap}
+#joinForm input{flex:1;min-width:0;text-transform:uppercase;letter-spacing:.15em;margin:0}
+.big{font:700 46px Oswald,Impact,sans-serif;letter-spacing:.14em;color:var(--gold);margin:6px 0 0}
+.lbt{width:100%;border-collapse:collapse;font-size:15px;margin-top:6px}
+.lbt th{text-align:left;font-size:12px;color:#aab1c0;font-weight:600;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.12)}
+.lbt td{padding:8px;border-bottom:1px solid rgba(255,255,255,.06)}
+.lbt .n{text-align:right;font-variant-numeric:tabular-nums}
+.lbt tr.me td{background:rgba(243,178,41,.14)}
+.lbt td:first-child{color:#aab1c0;width:3em}
 </style>
 <div class="ov" id="start"><div class="card">
   <h1>Shadow <span>Box</span></h1>
+  <div class="acct" id="acctBar"><span id="acctTxt">Playing as a guest.</span><button class="lnk" id="bAcct">Sign in or create an account</button></div>
   <p class="lead">Fight a rival boxer with your body. Watch the mirror box in the corner: a red zone shows where the next punch will land, so get out of it, then hit back.</p>
   <p class="lab">Difficulty</p>
   <div class="row" id="diffs" role="group" aria-label="Difficulty">
@@ -90,6 +107,7 @@ details.more b{color:var(--gold);font-weight:600}
   </div>
   <p class="optnote" id="optNote"></p>
   <div class="row"><button class="pri" id="bCam">Box with my camera</button><button class="sec" id="bKeys">Play with keyboard or touch</button></div>
+  <div class="row"><button class="sec" id="bOnline">Fight a real person online</button><button class="sec" id="bBoards">Leaderboards</button></div>
   <p id="status" class="status" role="status"></p>
   <div class="help">
     <div><h2>Camera moves</h2><ul>
@@ -128,7 +146,43 @@ details.more b{color:var(--gold);font-weight:600}
   <p class="note">Camera play works best in Chrome or Edge. Video stays on your computer; nothing is uploaded. Clear about 2 m around you (3 m with kicks) and keep away from TVs, walls and people. Champion, Legend and Nightmare are very fast: warm up on a lower level first.</p>
 </div></div>
 <div class="ov" id="pause" hidden><div class="card sm"><h1>Paused</h1><p id="pauseMsg" class="status"></p><div class="row"><button class="pri" id="bResume">Resume</button><button class="sec" id="bRecal" hidden>Recalibrate</button><button class="sec" id="bQuit">Quit to menu</button></div></div></div>
-<div class="ov" id="end" hidden><div class="card sm"><h1 id="endT"></h1><p id="endS"></p><div class="row"><button class="pri" id="bAgain">Fight again</button><button class="sec" id="bMenu">Menu</button></div></div></div>
+<div class="ov" id="end" hidden><div class="card sm"><h1 id="endT"></h1><p id="endS"></p><p id="endX" class="status" role="status"></p><div class="row"><button class="pri" id="bAgain">Fight again</button><button class="sec" id="bEndAcct" hidden>Save my score</button><button class="sec" id="bMenu">Menu</button></div></div></div>
+<div class="ov" id="acct" hidden><div class="card sm" role="dialog" aria-modal="true" aria-labelledby="acctH">
+  <h1 id="acctH" style="font-size:40px">Your account</h1>
+  <div id="acctOut">
+    <p class="lead" id="acctWhy">Save your scores, get on the leaderboards and fight real people online.</p>
+    <form id="acctForm" class="form" novalidate>
+      <label>Username<input id="fUser" autocomplete="username" maxlength="16" autocapitalize="off" spellcheck="false"></label>
+      <label>Password<input id="fPass" type="password" autocomplete="current-password" maxlength="72"></label>
+      <p class="status" id="acctMsg" role="status"></p>
+      <div class="row"><button class="pri" type="submit" id="bLogin">Sign in</button><button class="sec" type="button" id="bSignup">Create account</button></div>
+    </form>
+    <p class="note">No email needed. Usernames are 3 to 16 letters, numbers or _, and passwords at least 6 characters. There's no password reset, so keep yours somewhere safe.</p>
+  </div>
+  <div id="acctIn" hidden><p class="lead" id="acctStats"></p></div>
+  <div class="row"><button class="sec" id="bLogout" hidden>Sign out</button><button class="sec" id="bAcctClose">Back</button></div>
+</div></div>
+<div class="ov" id="lb" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="lbH">
+  <h1 id="lbH" style="font-size:40px">Leaderboards</h1>
+  <div class="row" id="lbTabs" role="group" aria-label="Leaderboard"><button class="chip" data-lb="solo">Solo: best fight score</button><button class="chip" data-lb="online">Online: rating</button></div>
+  <p class="status" id="lbMsg" role="status"></p>
+  <table class="lbt"><thead id="lbHead"></thead><tbody id="lbBody"></tbody></table>
+  <p class="note" id="lbMe"></p>
+  <div class="row"><button class="sec" id="bLbClose">Back</button></div>
+</div></div>
+<div class="ov" id="online" hidden><div class="card sm" role="dialog" aria-modal="true" aria-labelledby="onH">
+  <h1 id="onH" style="font-size:40px">Fight online</h1>
+  <p class="lead">Box a real person. You see them move, slip, duck and block, and every strike lands where you aim it. Kicks are allowed, 3 rounds, and the result changes your rating.</p>
+  <p class="lab">Play with</p>
+  <div class="row" id="onIn" role="group" aria-label="Play with"><button class="chip" data-in="cam">My camera</button><button class="chip" data-in="keys">Keyboard or touch</button></div>
+  <div id="onIdle">
+    <div class="row"><button class="pri" id="bQuick">Find an opponent</button><button class="sec" id="bHost">Make a private room</button></div>
+    <form class="row" id="joinForm"><input id="fCode" placeholder="Room code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code"><button class="sec" type="submit">Join room</button></form>
+  </div>
+  <p class="big" id="onCode" hidden></p>
+  <p class="status" id="onMsg" role="status"></p>
+  <div class="row"><button class="sec" id="bOnBack">Back</button></div>
+</div></div>
 
 <script>
 {
@@ -152,7 +206,9 @@ const LV={
   expert:   {name:'Expert',   tele:.5,  lock:.6,  lead:.7,  learn:.8,  combo:.5,  feint:.2,  react:.45, counter:.65, follow:5,  gap:[.7,1.3], dmg:1.35,hp:130,hints:0,move:.55,evade:.2, forceFree:true},
   champion: {name:'Champion', tele:.42, lock:.7,  lead:.9,  learn:1,   combo:.65, feint:.3,  react:.55, counter:.8,  follow:7,  gap:[.5,1.05],dmg:1.5,hp:150,hints:0,move:.75,evade:.3, forceFree:true},
   legend:   {name:'Legend',   tele:.36, lock:.75, lead:1,   learn:1,   combo:.75, feint:.4,  react:.6,  counter:.85, follow:8.5,gap:[.45,.95],dmg:1.7,hp:170,hints:0,move:.9, evade:.4, forceFree:true},
-  nightmare:{name:'Nightmare',tele:.32, lock:.78, lead:1,   learn:1,   combo:.85, feint:.5,  react:.65, counter:.9,  follow:10, gap:[.35,.8], dmg:2,  hp:200,hints:0,move:1,  evade:.5, forceFree:true}
+  nightmare:{name:'Nightmare',tele:.32, lock:.78, lead:1,   learn:1,   combo:.85, feint:.5,  react:.65, counter:.9,  follow:10, gap:[.35,.8], dmg:2,  hp:200,hints:0,move:1,  evade:.5, forceFree:true},
+  /* online: a real person. Their strikes show up .38 s before they land (.24 wind-up + .14 travel), about as fast as Nightmare */
+  online:   {name:'Online',   tele:.24, lock:1,   lead:0,   learn:0,   combo:0,   feint:0,   react:0,   counter:0,   follow:0,  gap:[1,2],    dmg:1,  hp:100,hints:1,move:0,  evade:0,  forceFree:true}
 };
 const ATK={
   jab:{name:'Jab incoming',dmg:6,hand:'L',target:'head',tip:'Slip to the side or block'},
@@ -161,7 +217,9 @@ const ATK={
   upper:{name:'Uppercut incoming',dmg:12,hand:'R',target:'head',tip:'Lean back or slip'},
   body:{name:'Body shot incoming',dmg:8,hand:'L',target:'chest',tip:'Block or step back'},
   lowkick:{name:'Low kick incoming',dmg:7,leg:'R',target:'legs',tip:'Lift your leg or step back'},
-  bodykick:{name:'Body kick incoming',dmg:9,leg:'L',target:'chest',tip:'Block or step back'}
+  bodykick:{name:'Body kick incoming',dmg:9,leg:'L',target:'chest',tip:'Block or step back'},
+  headkick:{name:'High kick incoming',dmg:10,leg:'R',target:'head',tip:'Duck or slip'},
+  lowpunch:{name:'Low punch incoming',dmg:4,hand:'L',target:'legs',tip:'Step back'}
 };
 const PUNCH={jab:['L','jab',1],cross:['R','cross',1.1],hook:['L','hook',1.2],upper:['R','upper',1.25]};
 const KICK={kick:['L','kick',1],highkick:['R','highkick',1.2]};
@@ -170,8 +228,12 @@ const S={diff:'normal',aim:'assist',kicks:false,view:'follow'};
 let W=0,H=0,mode='keys',muted=false,paused=false,landmarker=null,stream=null,ASP=4/3;
 let G,P,O;
 const keys={};
-const isFree=()=>S.aim==='free'||!!LV[S.diff].forceFree;
-const LVL=()=>LV[S.diff];
+/* online match state; on is true from matchmaking until you leave the end screen */
+let NET={on:false};
+const ONLINE_DMG=1.6;
+const isFree=()=>NET.on||S.aim==='free'||!!LV[S.diff].forceFree;
+const kicksOn=()=>NET.on||S.kicks;
+const LVL=()=>NET.on?LV.online:LV[S.diff];
 
 function newGame(phase){
   G={phase,phaseT:2.2,round:1,time:60,clock:0,msgs:[],bursts:[],shake:0,flash:0,tflash:0,mflash:null,counterWin:0,combo:[],lostT:0,st:{landed:0,thrown:0,dodges:0,taken:0}};
@@ -183,7 +245,9 @@ function newGame(phase){
   P.px=P.headX;P.py=P.headY;
   const L=LVL();
   O={state:'idle',t:0,type:null,zone:null,safe:null,guard:'high',guardT:2,health:L.hp,max:L.hp,x:0,next:2,hitT:.3,hitDir:1,blockT:0,hand:'R',leg:null,kneeKey:'lk',scr:null,
-     tele:L.tele,locked:false,feint:false,chain:0,habit:0,habitN:0,strafe:0,strafeT:1,depth:1,depthTo:1,slipT:0,slipDir:1,slipDuck:false,quick:false,postFeint:false};
+     tele:L.tele,locked:false,feint:false,chain:0,habit:0,habitN:0,strafe:0,strafeT:1,depth:1,depthTo:1,slipT:0,slipDir:1,slipDuck:false,quick:false,postFeint:false,
+     rhx:0,rdrop:0,cur:null};
+  if(NET.on)O.guard='ready';
   for(const k in F)delete F[k];
 }
 
@@ -323,8 +387,8 @@ function processPose(lm,wl,now){
     if(P.calib.length>=45){
       const med=i=>{const a=P.calib.map(c=>c[i]).sort((x,y)=>x-y);return a[a.length>>1];};
       P.baseHeadY=med(0);P.baseSW=med(1);P.baseRoll=med(2);P.legs=med(3)>.5;P.roll=0;P.ang=P.baseRoll;
-      G.phase='intro';G.phaseT=2.2;
-      if(S.kicks&&!P.legs)say('Legs not in view: step back to kick',GOLD);
+      G.phase=NET.on?'wait':'intro';G.phaseT=2.2;
+      if(kicksOn()&&!P.legs)say('Legs not in view: step back to kick',GOLD);
     }
     return;
   }
@@ -366,7 +430,7 @@ function processPose(lm,wl,now){
         else if(Math.abs(vx)>4&&Math.abs(vx)>Math.abs(vy)*1.3)type='hook';
         throwPunch(h,type,clamp(v/3,.6,1.5));
       }
-    }else if(S.kicks&&v>2.8&&(er>.25*v||(pSep!=null&&(sep-pSep)/rawDt>.4*v))&&P.kcd[h[1]]<=0&&p.la.v>.5&&p.ra.v>.5){
+    }else if(kicksOn()&&v>2.8&&(er>.25*v||(pSep!=null&&(sep-pSep)/rawDt>.4*v))&&P.kcd[h[1]]<=0&&p.la.v>.5&&p.ra.v>.5){
       throwKick(h[1],b.v<hipV?'highkick':'kick',clamp(v/3.8,.6,1.5));
     }
   }
@@ -395,7 +459,7 @@ function throwPunch(hand,type,power,at){
   P.anim.push(a);G.st.thrown++;sfx.whoosh(.35);maybeEvade();
 }
 function throwKick(leg,type,power,at){
-  if(!G||G.phase!=='fight'||paused||!S.kicks||P.kcd[leg]>0)return;
+  if(!G||G.phase!=='fight'||paused||!kicksOn()||P.kcd[leg]>0)return;
   P.kcd[leg]=.6;P.cd.L=Math.max(P.cd.L,.25);P.cd.R=Math.max(P.cd.R,.25);
   let pw=power;if(P.stamina<12)pw*=.35;
   P.stamina=Math.max(0,P.stamina-12*power);
@@ -438,6 +502,13 @@ function landStrike(a){
   if(isFree()){tg=strikeTarget(a);part=hitPart(tg.x,tg.y);}
   else{part=assistedPart(a);tg=partPt(part,a);if(part==='head'&&O.slipT>0)part=null;}
   a.tg=tg;
+  if(NET.on){
+    if(!part){say('Missed',GRAY);G.bursts.push({x:tg.x,y:tg.y,t:0,c:'rgba(255,255,255,.45)',miss:true});return;}
+    const ctr=G.counterWin>0,d=(kick?KBASE[part]:BASE[a.type]*(part==='legs'?.5:1))*a.pw*(ctr?1.5:1)*(a.big?2:1)*ONLINE_DMG;
+    const id=++NET.sid;NET.out[id]={tg,part,big:a.big,ctr,kind:a.kind};
+    netSend({t:'s',id,k:a.kind,ty:a.type,h:a.hand,pt:part,d:+d.toFixed(2),big:a.big?1:0});
+    return;
+  }
   if(!part){say(O.slipT>0?'He slipped it':'Missed',GRAY);G.bursts.push({x:tg.x,y:tg.y,t:0,c:'rgba(255,255,255,.45)',miss:true});whiffCounter();return;}
   const head=part==='head';
   P.aims.push(head?'head':'body');if(P.aims.length>8)P.aims.shift();
@@ -461,7 +532,7 @@ function landStrike(a){
 }
 function comboTally(){
   const now=G.clock;G.combo=G.combo.filter(c=>now-c<1.6);G.combo.push(now);
-  if(G.combo.length>=3){O.health=Math.max(0,O.health-4);say('Combo x3',GOLD);sfx.cheer();G.combo=[];}
+  if(G.combo.length>=3){if(NET.on)netSend({t:'b',d:4});else O.health=Math.max(0,O.health-4);say('Combo x3',GOLD);sfx.cheer();G.combo=[];}
 }
 function hitFx(tg,a){G.st.landed++;G.bursts.push({x:tg.x,y:tg.y,t:0,c:a.big?GOLD:'#ffffff'});sfx.thud(a.big||a.kind==='kick'?1:.7);}
 function whiffCounter(){
@@ -487,7 +558,8 @@ function aimZone(type){
   if(type==='hookL'){z={x:hx-sw*.22,y:hy};safe={x:hx+sw*.85,y:hy};}
   if(type==='upper'){z={x:hx,y:hy+sw*.3};safe={x:hx,y:hy-sw*.35};}
   if(type==='body'||type==='bodykick'){z={x:ch.x,y:ch.y};r=sw*.6;}
-  if(type==='lowkick'){const k=kneePt(O.kneeKey);z={x:k.x,y:k.y};r=sw*.5;safe={x:k.x,y:k.y-sw*.9,from:{x:k.x,y:k.y}};}
+  if(type==='headkick'){z={x:hx,y:hy};r=sw*.55;}
+  if(type==='lowkick'||type==='lowpunch'){const k=kneePt(O.kneeKey);z={x:k.x,y:k.y};r=sw*.5;safe={x:k.x,y:k.y-sw*.9,from:{x:k.x,y:k.y}};}
   return{z:{x:z.x,y:z.y,r},safe};
 }
 function startAttack(){
@@ -548,13 +620,25 @@ function updOpp(dt){
   else if(O.state==='recover'){if(O.t>=.45){O.state='idle';if(O.chain===0&&!O.postFeint)O.next=rnd(...L.gap);O.postFeint=false;}}
   else if(O.state==='hit'){if(O.t>=O.hitT){O.state='idle';}}
 }
-function finish(kind){
+function finish(kind,php,ohp){
+  if(G.phase==='over')return;
   G.phase='over';
-  const ph=Math.ceil(P.health),oh=Math.ceil(O.health);
-  const win=kind==='ko-win'||(kind==='points'&&ph>oh),draw=kind==='points'&&ph===oh;
-  $('endT').textContent=kind==='ko-win'?'Knockout! You win':kind==='ko-lose'?'You got knocked out':win?'You win on points':draw?'A draw on points':'You lose on points';
-  $('endS').textContent=LVL().name+(isFree()?', free aim':'')+'. '+(kind==='points'?'Health: you '+ph+', rival '+oh+'. ':'')+'Landed '+G.st.landed+' of '+G.st.thrown+' strikes · Dodged '+G.st.dodges+' · Hits taken '+G.st.taken;
-  $('end').hidden=false;$('touch').hidden=true;sfx.bell();if(win)sfx.cheer();
+  const ph=Math.ceil(php??P.health),oh=Math.ceil(ohp??O.health),who=NET.on?NET.opp.name:'rival';
+  const win=kind==='ko-win'||kind==='forfeit-win'||(kind==='points'&&ph>oh),draw=kind==='points'&&ph===oh;
+  $('endT').textContent=kind==='ko-win'?'Knockout! You win':kind==='ko-lose'?'You got knocked out':kind==='forfeit-win'?'You win: '+who+' left'
+    :kind==='nocontest'?who+' didn\u2019t connect':win?'You win on points':draw?'A draw on points':'You lose on points';
+  $('endS').textContent=(NET.on?'Online against '+who:LVL().name+(isFree()?', free aim':''))+'. '+(kind==='points'?'Health: you '+ph+', '+who+' '+oh+'. ':'')
+    +(kind==='nocontest'?'No result was recorded.':'Landed '+G.st.landed+' of '+G.st.thrown+' strikes · Dodged '+G.st.dodges+' · Hits taken '+G.st.taken);
+  $('bAgain').textContent=NET.on?'Find another opponent':'Fight again';
+  $('endX').textContent='';$('bEndAcct').hidden=true;
+  $('end').hidden=false;$('pause').hidden=true;$('touch').hidden=true;sfx.bell();if(win)sfx.cheer();
+  if(NET.on){
+    const ch0=NET.ch;setTimeout(()=>{if(NET.ch===ch0)netClose();},2500);
+    if(kind!=='nocontest')reportOnline(win?'win':draw?'draw':'loss');
+  }else{
+    const result=kind==='ko-win'?'ko-win':kind==='ko-lose'?'ko-loss':win?'points-win':draw?'draw':'points-loss';
+    saveSolo({p_level:S.diff,p_result:result,p_landed:G.st.landed,p_thrown:G.st.thrown,p_hp:Math.max(0,ph),p_free:isFree(),p_kicks:S.kicks});
+  }
 }
 function update(dt){
   if(mode==='cam')readPose();else readKeys(dt);
@@ -571,19 +655,30 @@ function update(dt){
   P.anim=P.anim.filter(a=>a.t<a.dur);
   for(const m of G.msgs)m.t+=dt;G.msgs=G.msgs.filter(m=>m.t<1.2);
   for(const b of G.bursts)b.t+=dt;G.bursts=G.bursts.filter(b=>b.t<.3);
-  updOpp(dt);
-  if(G.phase==='intro'){G.phaseT-=dt;if(G.phaseT<=0){G.phase='fight';O.next=1.4;sfx.bell();}}
+  /* online, the host's game runs the clock and the guest's follows it (see hostSync) */
+  const lead=!NET.on||NET.host;
+  if(NET.on){updOppNet(dt);netTick(dt);if(G.phase==='over')return;}else updOpp(dt);
+  if(G.phase==='intro'){G.phaseT-=dt;if(G.phaseT<=0&&lead){G.phase='fight';O.next=1.4;sfx.bell();}}
   else if(G.phase==='fight'){
-    G.time-=dt;
-    if(mode==='cam'){G.lostT=P.tracked?0:G.lostT+dt;if(G.lostT>1.5){G.lostT=0;setPause(true,'Tracking lost: step back into view, then press Resume.');return;}}
-    if(O.health<=0)finish('ko-win');
+    G.time=Math.max(0,G.time-dt);
+    if(mode==='cam'){G.lostT=P.tracked?0:G.lostT+dt;if(G.lostT>1.5){G.lostT=0;if(NET.on)say('Step back into view',GRAY);else{setPause(true,'Tracking lost: step back into view, then press Resume.');return;}}}
+    if(NET.on){
+      if(P.health<=0){netSend({t:'ko'});finish('ko-lose');}
+      else if(NET.rp&&NET.rp.hp<=0)finish('ko-win');
+      else if(G.time<=0&&lead){
+        if(G.round<3){G.phase='rest';G.phaseT=4;sfx.bell();}
+        else{const ph=Math.ceil(P.health),oh=Math.ceil(O.health);netSend({t:'end',hh:ph,hg:oh});finish('points',ph,oh);}
+      }
+    }
+    else if(O.health<=0)finish('ko-win');
     else if(P.health<=0)finish('ko-lose');
     else if(G.time<=0){if(G.round<3){G.phase='rest';G.phaseT=4;sfx.bell();}else finish('points');}
   }else if(G.phase==='rest'){
     G.phaseT-=dt;
-    if(G.phaseT<=0){G.round++;G.time=60;P.health=Math.min(100,P.health+12);O.health=Math.min(O.max,O.health+12);P.stamina=100;G.phase='intro';G.phaseT=2.2;}
+    if(G.phaseT<=0&&lead)nextRound();
   }
 }
+function nextRound(){G.round++;G.time=60;P.health=Math.min(100,P.health+12);if(!NET.on)O.health=Math.min(O.max,O.health+12);P.stamina=100;G.phase='intro';G.phaseT=2.2;}
 
 /* ---------- drawing ---------- */
 function rr(x,y,w,h,r){ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h);}
@@ -657,8 +752,9 @@ function drawOpp(t){
   let twist=0;
   if(O.state==='windup'&&O.hand)twist=(O.hand==='R'?1:-1)*clamp(O.t/tele,0,1);
   if(O.state==='punch'&&O.hand)twist=(O.hand==='R'?-1:1);
-  const bx=cx+sway+O.slipDir*s*.03*se,shY=fy-s*.78+bob+(O.slipDuck?s*.05*se:0),shW=s*.175,wY=fy-s*.5,wW=s*.12;
-  const hx=bx+hk*s*.05*O.hitDir+twist*s*.012+O.slipDir*s*.07*se*(O.slipDuck?.3:1),hy=fy-s*.905+bob-hk*s*.008+(O.slipDuck?s*.09*se:0);
+  const rdp=NET.on?Math.min(.35,Math.max(-.1,O.rdrop))*Lay.ppm:0,rhp=NET.on?O.rhx*Lay.ppm:0;
+  const bx=cx+sway+O.slipDir*s*.03*se+rhp*.35,shY=fy-s*.78+bob+(O.slipDuck?s*.05*se:0)+rdp*.7,shW=s*.175,wY=fy-s*.5,wW=s*.12;
+  const hx=bx+hk*s*.05*O.hitDir+twist*s*.012+O.slipDir*s*.07*se*(O.slipDuck?.3:1)+rhp*.65,hy=fy-s*.905+bob-hk*s*.008+(O.slipDuck?s*.09*se:0)+rdp;
   O.scr={hx,hy,bx,fy,s,shY,shW,wY,wW};
   const kicking=O.leg&&(O.state==='windup'||O.state==='punch'||O.state==='recover')?(O.leg==='L'?-1:1):0;
   ctx.lineCap='round';ctx.lineJoin='round';
@@ -707,7 +803,7 @@ function drawOpp(t){
     ctx.strokeStyle='rgba(255,255,255,.18)';ctx.lineWidth=Math.max(1,fr*.08);ctx.beginPath();ctx.ellipse(ft.x,ft.y,fr*.7,fr*.4,0,0,7);ctx.stroke();
   }
   const gr=s*.056,base={};
-  const pos={high:{L:[hx-s*.072,hy+s*.06],R:[hx+s*.072,hy+s*.06]},low:{L:[bx-s*.08,fy-s*.64],R:[bx+s*.08,fy-s*.64]},open:{L:[bx-s*.17,fy-s*.7],R:[bx+s*.17,fy-s*.7]}};
+  const pos={high:{L:[hx-s*.072,hy+s*.06],R:[hx+s*.072,hy+s*.06]},ready:{L:[hx-s*.095,hy+s*.13],R:[hx+s*.095,hy+s*.13]},low:{L:[bx-s*.08,fy-s*.64],R:[bx+s*.08,fy-s*.64]},open:{L:[bx-s*.17,fy-s*.7],R:[bx+s*.17,fy-s*.7]}};
   for(const h of ['L','R']){
     let [x,y]=pos[O.guard][h];
     if(O.blockT>0){x=hx+(h==='L'?-1:1)*s*.045;y=hy+s*.02;}
@@ -733,7 +829,7 @@ function drawOpp(t){
   }
 }
 function drawGuide(t){
-  if(G.phase!=='fight'||!O.scr||LVL().hints===0||O.state==='windup'||O.state==='punch')return;
+  if(G.phase!=='fight'||NET.on||!O.scr||LVL().hints===0||O.state==='windup'||O.state==='punch')return;
   const {hx,hy,bx,fy,s}=O.scr,fr=isFree();let x,y,label;
   if(G.counterWin>0){x=hx;y=hy+s*.06;label='Counter now!';}
   else if(O.guard==='high'){x=bx;y=fy-s*.6;label=fr?'Body open: hit low':'Body open: duck + punch';}
@@ -816,7 +912,7 @@ function bar(x,y,w,h,f,c,label,right){
 function drawHUD(){
   const p=18,bw=Math.max(90,Math.min(W*.36,440,(W-2*p-130)/2)),bh=20;
   bar(p,p,bw,bh,P.health/100,TEAL,'You  '+Math.ceil(P.health),false);
-  bar(W-p-bw,p,bw,bh,O.health/O.max,'#e0262f','Rival  '+Math.ceil(O.health),true);
+  bar(W-p-bw,p,bw,bh,O.health/O.max,'#e0262f',(NET.on?NET.opp.name:'Rival')+'  '+Math.ceil(O.health),true);
   bar(p,p+bh+6,bw*.6,7,P.stamina/100,'#e8c35a');
   bar(p,p+bh+17,bw*.6,7,P.power/100,P.power>=100?GOLD:'#5d6b8a');
   ctx.font='500 12px Inter, sans-serif';ctx.fillStyle='#aab1c0';ctx.textAlign='left';ctx.textBaseline='middle';
@@ -824,7 +920,7 @@ function drawHUD(){
   const tm=Math.max(0,Math.ceil(G.time));
   ctx.font='700 26px '+FONT;ctx.textAlign='center';ctx.fillStyle='#fff';
   ctx.fillText('R'+G.round+'  '+Math.floor(tm/60)+':'+String(tm%60).padStart(2,'0'),W/2,p+12);
-  if(W>=700||W>H){ctx.font='600 12px Inter, sans-serif';ctx.fillStyle='#aab1c0';ctx.fillText(LVL().name+(isFree()?' · Free aim':'')+(S.kicks?' · Kicks':''),W/2,p+34);}
+  if(W>=700||W>H){ctx.font='600 12px Inter, sans-serif';ctx.fillStyle='#aab1c0';ctx.fillText(NET.on?'Online · '+NET.opp.name+' ('+NET.opp.rating+')':LVL().name+(isFree()?' · Free aim':'')+(S.kicks?' · Kicks':''),W/2,p+34);}
 }
 function mp(M,p){return[M.x+p.x*M.w,M.y+p.y*M.h];}
 function drawMirror(t){
@@ -887,10 +983,11 @@ function bigText(a,b){
   if(b){ctx.font='500 '+Math.round(clamp(W*.022,15,22))+'px Inter, sans-serif';ctx.fillStyle='#dfe3ea';ctx.fillText(b,W/2,H*.52);}
 }
 function drawPhase(){
-  if(G.phase==='intro')bigText(G.phaseT>.8?'Round '+G.round:'Fight!',G.phaseT>.8?(isFree()?'Free aim: hit where you aim':'Watch the mirror box for red zones'):'');
+  if(G.phase==='intro')bigText(G.phaseT>.8?'Round '+G.round:'Fight!',G.phaseT>.8?(NET.on?'Against '+NET.opp.name+': hit where you aim':isFree()?'Free aim: hit where you aim':'Watch the mirror box for red zones'):'');
+  else if(G.phase==='wait')bigText('Waiting for '+NET.opp.name,NET.heard?'They\u2019re getting ready':'Connecting…');
   else if(G.phase==='rest')bigText('Round '+(G.round+1)+' in '+Math.ceil(G.phaseT),'Catch your breath');
   else if(G.phase==='calib'){
-    bigText(P.tracked?'Hold still':'Stand back',P.tracked?'Calibrating your body…':(S.kicks?'Get your whole body inside the mirror box':'Get your head, shoulders and hands inside the mirror box'));
+    bigText(P.tracked?'Hold still':'Stand back',P.tracked?'Calibrating your body…':(kicksOn()?'Get your whole body inside the mirror box':'Get your head, shoulders and hands inside the mirror box'));
     ctx.fillStyle='rgba(255,255,255,.2)';rr(W/2-120,H*.57,240,8,4);ctx.fill();ctx.fillStyle=TEAL;rr(W/2-120,H*.57,240*P.calib.length/45,8,4);ctx.fill();
   }
 }
@@ -917,7 +1014,7 @@ function frame(now){
 }
 
 /* ---------- UI ---------- */
-function setStatus(s){$('status').textContent=s;}
+function setStatus(s){$('status').textContent=s;if(!$('online').hidden)$('onMsg').textContent=s;}
 function saveOpts(){try{localStorage.setItem('shadowbox.settings',JSON.stringify(S));}catch(_){}}
 function renderOpts(){
   const L=LVL();
@@ -937,18 +1034,18 @@ function layoutTouch(){const w=clamp(W*.26,150,380);$('touch').style.right=(w+28
 function configTouch(){
   const fr=isFree();
   document.querySelectorAll('#touch .tp').forEach(b=>b.hidden=fr);
-  document.querySelectorAll('#touch .tk').forEach(b=>b.hidden=fr||!S.kicks);
-  $('bKickArm').hidden=!(fr&&S.kicks);$('bKickArm').setAttribute('aria-pressed','false');
+  document.querySelectorAll('#touch .tk').forEach(b=>b.hidden=fr||!kicksOn());
+  $('bKickArm').hidden=!(fr&&kicksOn());$('bKickArm').setAttribute('aria-pressed','false');
   $('tapHint').hidden=!fr;
 }
 function begin(){
   audioInit();
-  newGame(mode==='cam'?'calib':'intro');
-  ['start','end','pause'].forEach(id=>$(id).hidden=true);
+  newGame(mode==='cam'?'calib':NET.on?'wait':'intro');
+  ['start','end','pause','online','acct','lb'].forEach(id=>$(id).hidden=true);
   configTouch();
   $('touch').hidden=!(coarse&&mode==='keys');
-  $('bRecal').hidden=mode!=='cam';
-  paused=false;$('bPause').textContent='Pause';if(mode==='keys')sfx.bell();
+  $('bRecal').hidden=mode!=='cam'||NET.on;
+  paused=false;$('bPause').textContent=NET.on?'Leave':'Pause';if(mode==='keys'&&!NET.on)sfx.bell();
 }
 async function startCam(){
   setStatus('Starting camera…');
@@ -981,10 +1078,18 @@ async function startCam(){
   setStatus('');return true;
 }
 function toMenu(){
+  if(NET.on)netLeave();
   ['end','pause'].forEach(id=>$(id).hidden=true);$('start').hidden=false;$('touch').hidden=true;
   paused=false;$('bPause').textContent='Pause';newGame('menu');
 }
-function setPause(v,msg){if(!G||G.phase==='menu'||G.phase==='over')return;paused=v;$('pause').hidden=!v;$('pauseMsg').textContent=v&&msg?msg:'';$('bPause').textContent=v?'Resume':'Pause';}
+function setPause(v,msg){
+  if(!G||G.phase==='menu'||G.phase==='over')return;
+  if(NET.on){/* a live fight can't be paused: this only offers to leave */
+    $('pause').hidden=!v;$('pauseMsg').textContent=v?'The fight keeps going while this is open. Leaving counts as a loss.':'';
+    $('bResume').textContent='Keep fighting';$('bQuit').textContent='Leave the match';return;}
+  $('bResume').textContent='Resume';$('bQuit').textContent='Quit to menu';
+  paused=v;$('pause').hidden=!v;$('pauseMsg').textContent=v&&msg?msg:'';$('bPause').textContent=v?'Resume':'Pause';
+}
 function goFull(){try{const r=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(r&&r.catch)r.catch(()=>{});}catch(e){}}
 
 $('diffs').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;S.diff=b.dataset.d;renderOpts();saveOpts();});
@@ -1002,9 +1107,12 @@ $('bPause').addEventListener('click',()=>setPause(!paused));
 document.addEventListener('visibilitychange',()=>{if(document.hidden)setPause(true);});
 $('bResume').addEventListener('click',()=>setPause(false));
 $('bRecal').addEventListener('click',()=>{if(mode!=='cam')return;P.calib=[];P.lastN=null;G.phase='calib';setPause(false);});
-$('bQuit').addEventListener('click',toMenu);
+$('bQuit').addEventListener('click',()=>{
+  if(NET.on&&G.phase!=='over'){netSend({t:'bye'});if(NET.heard)reportOnline('loss');}
+  toMenu();
+});
 $('bMenu').addEventListener('click',toMenu);
-$('bAgain').addEventListener('click',begin);
+$('bAgain').addEventListener('click',()=>{if(NET.on){netLeave();toMenu();openOnline();}else begin();});
 $('bFull').addEventListener('click',()=>{
   try{if(document.fullscreenElement){document.exitFullscreen().catch(()=>{});}else goFull();}catch(e){}
 });
@@ -1012,6 +1120,8 @@ document.addEventListener('fullscreenchange',()=>{$('bFull').textContent=documen
 $('bSnd').addEventListener('click',()=>{audioInit();muted=!muted;$('bSnd').textContent=muted?'Sound off':'Sound on';if(crowdG)crowdG.gain.value=muted?0:.035;});
 const KMAP={KeyJ:'jab',KeyK:'cross',KeyU:'hook',KeyI:'upper'},KKMAP={KeyL:'kick',KeyO:'highkick'};
 addEventListener('keydown',e=>{
+  if(e.target instanceof HTMLInputElement)return;
+  if(e.code==='Escape'){const ov=['acct','lb','online'].find(id=>!$(id).hidden);if(ov){closeOverlay(ov);return;}}
   if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code))e.preventDefault();
   if(e.code==='KeyP'||e.code==='Escape'){if(!e.repeat)setPause(!paused);return;}
   keys[e.code]=true;
@@ -1030,12 +1140,12 @@ cv.addEventListener('pointerdown',e=>{
   if(e.pointerType==='mouse'){
     P.pointer={x:e.clientX,y:e.clientY,t:performance.now()};
     const hand=e.button===2?'R':'L';
-    if(e.shiftKey&&S.kicks)throwKick(hand,O.scr&&at.y<O.scr.shY?'highkick':'kick',1,at);
+    if(e.shiftKey&&kicksOn())throwKick(hand,O.scr&&at.y<O.scr.shY?'highkick':'kick',1,at);
     else throwPunch(hand,hand==='L'?'jab':'cross',hand==='L'?1:1.1,at);
   }else{
     e.preventDefault();
     const hand=P.touchHand=P.touchHand==='L'?'R':'L';
-    if(P.kickArm&&S.kicks)throwKick(hand,O.scr&&at.y<O.scr.shY?'highkick':'kick',1,at);
+    if(P.kickArm&&kicksOn())throwKick(hand,O.scr&&at.y<O.scr.shY?'highkick':'kick',1,at);
     else throwPunch(hand,hand==='L'?'jab':'cross',hand==='L'?1:1.1,at);
   }
 });
@@ -1055,12 +1165,295 @@ try{
   else{const d=localStorage.getItem('shadowbox.diff');if(d&&LV[d])S.diff=d;}
 }catch(_){}
 resize();newGame('menu');renderOpts();
+
+/* ---------- accounts, scores and leaderboards (Supabase) ----------
+   The browser only calls the sb_ database functions with the public key; tables are locked. A session token stands for the account. */
+const SB_URL='https://mrdfpixentchudzytwwh.supabase.co',SB_KEY='sb_publishable_hQxSbKanzKyLlupsFq50bg_1M_VPZVd';
+const SB_JS='vendor/supabase-js-2.120.1.js';
+const ACC={token:null,me:null};
+let PEND=null,afterLogin=null;
+async function rpc(fn,args){
+  let r;
+  try{r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args||{})});}
+  catch(e){throw new Error('Can\u2019t reach the server. Check your internet connection.');}
+  const j=await r.json().catch(()=>null);
+  if(!r.ok){const m=(j&&j.message)||'The server had a problem ('+r.status+'). Try again.';if(m==='Please sign in again')signedOut();throw new Error(m);}
+  if(j&&j.error)throw new Error(j.error);
+  return j;
+}
+function saveAcc(){try{if(ACC.token)localStorage.setItem('shadowbox.account',JSON.stringify(ACC));else localStorage.removeItem('shadowbox.account');}catch(_){}}
+function signedIn(r){ACC.token=r.token;ACC.me=r.me;saveAcc();renderAcct();}
+function signedOut(){ACC.token=null;ACC.me=null;saveAcc();renderAcct();}
+function renderAcct(){
+  const t=$('acctTxt');t.textContent='';
+  if(ACC.me){t.append('Signed in as ');const b=document.createElement('b');b.textContent=ACC.me.name;t.append(b,' · rating '+ACC.me.rating+(ACC.me.best?' · best score '+ACC.me.best.toLocaleString():''));$('bAcct').textContent='Account';}
+  else{t.textContent='Playing as a guest.';$('bAcct').textContent='Sign in or create an account';}
+}
+function statsText(m){
+  const rec=m.wins+m.losses+m.draws;
+  return 'Signed in as '+m.name+'. Online rating '+m.rating+(rec?' ('+m.wins+' won, '+m.losses+' lost'+(m.draws?', '+m.draws+' drawn':'')+(m.online_rank?', #'+m.online_rank+' online':'')+')':' (no online fights yet)')
+    +'. Solo: '+(m.best?'best score '+m.best.toLocaleString()+(m.best_level?' on '+LV[m.best_level].name:'')+(m.solo_rank?', #'+m.solo_rank+' on the board':''):'no saved fights yet')+'.';
+}
+function openOverlay(id){$('start').hidden=true;$(id).hidden=false;const f=$(id).querySelector('input:not([hidden]),button.chip,button');if(f)setTimeout(()=>f.focus(),0);}
+function closeOverlay(id){
+  if(id==='online'&&ON.timer!=null){cancelSearch();return;}
+  $(id).hidden=true;
+  if(id==='acct'&&!$('end').hidden)return;
+  if(!G||G.phase==='menu')$('start').hidden=false;
+}
+function openAcct(why,then){
+  afterLogin=then||null;
+  $('acctOut').hidden=!!ACC.me;$('acctIn').hidden=!ACC.me;$('bLogout').hidden=!ACC.me;$('acctMsg').textContent='';
+  if(ACC.me)$('acctStats').textContent=statsText(ACC.me);
+  else $('acctWhy').textContent=why||'Save your scores, get on the leaderboards and fight real people online.';
+  if(!$('end').hidden){$('acct').hidden=false;setTimeout(()=>(ACC.me?$('bAcctClose'):$('fUser')).focus(),0);}else openOverlay('acct');
+  if(ACC.me)rpc('sb_me',{p_key:ACC.token}).then(me=>{ACC.me=me;saveAcc();renderAcct();$('acctStats').textContent=statsText(me);}).catch(()=>{});
+}
+async function doAuth(kind){
+  const u=$('fUser').value.trim(),pw=$('fPass').value;
+  if(!/^[A-Za-z0-9_]{3,16}$/.test(u)){$('acctMsg').textContent='Usernames are 3 to 16 letters, numbers or _.';$('fUser').focus();return;}
+  if(pw.length<6){$('acctMsg').textContent='Passwords need at least 6 characters.';$('fPass').focus();return;}
+  $('bLogin').disabled=$('bSignup').disabled=true;$('acctMsg').textContent=kind==='up'?'Creating your account…':'Signing in…';
+  try{
+    const r=await rpc(kind==='up'?'sb_signup':'sb_login',{p_name:u,p_pass:pw});
+    signedIn(r);$('fPass').value='';$('acctMsg').textContent='';
+    $('acct').hidden=true;
+    if(PEND&&Date.now()-PEND.at<15*60e3){const a=PEND.args;PEND=null;saveSolo(a);}
+    const f=afterLogin;afterLogin=null;
+    if(f)f();else if(!G||G.phase==='menu')$('start').hidden=false;
+  }catch(e){$('acctMsg').textContent=e.message;}
+  finally{$('bLogin').disabled=$('bSignup').disabled=false;}
+}
+async function saveSolo(args){
+  if(!ACC.token){PEND={args,at:Date.now()};$('endX').textContent='Sign in or create a free account to save this score and get on the leaderboard.';$('bEndAcct').hidden=false;return;}
+  $('endX').textContent='Saving your score…';
+  try{
+    const r=await rpc('sb_submit_solo',Object.assign({p_key:ACC.token},args));
+    ACC.me=r.me;saveAcc();renderAcct();
+    $('endX').textContent='Score '+r.score.toLocaleString()+(r.new_best?': a new personal best!':' · Your best '+r.me.best.toLocaleString())+(r.me.solo_rank?' · #'+r.me.solo_rank+' on the leaderboard':'');
+  }catch(e){
+    if(!ACC.token){PEND={args,at:Date.now()};$('bEndAcct').hidden=false;}
+    $('endX').textContent='Score not saved: '+e.message;
+  }
+}
+let LBK='solo';
+async function loadBoard(kind){
+  LBK=kind;
+  document.querySelectorAll('#lbTabs .chip').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.lb===kind)));
+  $('lbMsg').textContent='Loading…';$('lbBody').textContent='';$('lbMe').textContent='';
+  const online=kind==='online';
+  $('lbHead').innerHTML=online?'<tr><th>#</th><th>Player</th><th class="n">Rating</th><th class="n">Won</th><th class="n">Lost</th></tr>'
+    :'<tr><th>#</th><th>Player</th><th class="n">Best score</th><th>Level</th><th class="n">Wins</th></tr>';
+  try{
+    const r=await rpc('sb_leaderboard',{p_kind:kind,p_key:ACC.token});
+    if(LBK!==kind)return;
+    $('lbMsg').textContent=r.rows.length?'':online?'No online fights yet. Be the first.':'No saved scores yet. Sign in and win a fight to be first.';
+    r.rows.forEach((x,i)=>{
+      const tr=document.createElement('tr');if(x.me)tr.className='me';
+      const cells=online?[i+1,x.name+(x.me?' (you)':''),x.rating,x.wins,x.losses]:[i+1,x.name+(x.me?' (you)':''),x.score.toLocaleString(),x.level&&LV[x.level]?LV[x.level].name:'',x.wins];
+      cells.forEach((c,j)=>{const td=document.createElement('td');td.textContent=c;if(online?j>=2:(j===2||j===4))td.className='n';tr.appendChild(td);});
+      $('lbBody').appendChild(tr);
+    });
+    if(r.me){ACC.me=r.me;saveAcc();renderAcct();}
+    $('lbMe').textContent=!ACC.token?'Playing as a guest: sign in to get on the leaderboards.'
+      :online?(r.me&&r.me.online_rank?'You: #'+r.me.online_rank+', rating '+r.me.rating+'.':'You haven\u2019t fought online yet.')
+      :(r.me&&r.me.solo_rank?'You: #'+r.me.solo_rank+', best score '+r.me.best.toLocaleString()+'.':'You haven\u2019t saved a score yet: finish a fight while signed in.');
+  }catch(e){if(LBK===kind)$('lbMsg').textContent='Couldn\u2019t load the leaderboard: '+e.message;}
+}
+
+/* ---------- online: matchmaking ---------- */
+const ON={timer:null,action:null,code:null,input:coarse?'keys':'cam',gen:0};
+try{const v=localStorage.getItem('shadowbox.oninput');if(v==='cam'||v==='keys')ON.input=v;}catch(_){}
+function renderOnline(searching){
+  document.querySelectorAll('#onIn .chip').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.in===ON.input));b.disabled=searching;});
+  $('onIdle').hidden=searching;$('bOnBack').textContent=searching?'Cancel':'Back';
+  if(!searching)$('onCode').hidden=true;
+}
+function openOnline(){
+  if(!ACC.token){openAcct('Sign in or create a free account to fight real people online.',openOnline);return;}
+  renderOnline(false);$('onMsg').textContent='';openOverlay('online');
+}
+async function startSearch(action,code){
+  $('onMsg').textContent='';
+  const gen=++ON.gen;ON.timer=0;renderOnline(true);
+  if(ON.input==='cam'){
+    const ok=await startCam();
+    if(gen!==ON.gen)return;
+    if(!ok){ON.timer=null;renderOnline(false);return;}
+  }
+  ON.action=action;ON.code=code||null;
+  if(action==='quick')$('onMsg').textContent='Looking for an opponent…';
+  pollMatch(gen);
+}
+async function pollMatch(gen){
+  ON.timer=0;
+  let r;
+  try{r=await rpc('sb_match',{p_key:ACC.token,p_action:ON.action,p_code:ON.code});}
+  catch(e){if(gen!==ON.gen)return;ON.timer=null;renderOnline(false);$('onMsg').textContent=e.message;if(!ACC.token)openAcct('Please sign in again.',openOnline);return;}
+  if(gen!==ON.gen)return;
+  if(r.status==='matched'){ON.timer=null;startOnlineMatch(r);return;}
+  if(r.status==='nocode'){ON.timer=null;renderOnline(false);$('onMsg').textContent='No open room has that code. Check it with your friend.';return;}
+  if(ON.action==='host'){ON.action='host';$('onCode').hidden=false;$('onCode').textContent=r.code;$('onMsg').textContent='Give this room code to your friend. Waiting for them to join…';}
+  else $('onMsg').textContent='Looking for an opponent…'+(r.searching>1?' ('+r.searching+' players searching)':'')+' Keep this open.';
+  ON.timer=setTimeout(()=>pollMatch(gen),2000);
+}
+function cancelSearch(){
+  ON.gen++;if(ON.timer)clearTimeout(ON.timer);ON.timer=null;
+  rpc('sb_match',{p_key:ACC.token,p_action:'cancel'}).catch(()=>{});
+  renderOnline(false);$('onMsg').textContent='';
+}
+
+/* ---------- online: the live fight over a Supabase Realtime channel ----------
+   Each game owns its own player's health. You send your body position about 8 times a second and each strike you land on
+   their body as drawn on your screen; their game decides whether they dodged or blocked it, and sends back the result. */
+let SBC=null;
+async function sbLib(){
+  if(window.supabase&&window.supabase.createClient)return window.supabase;
+  await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=SB_JS;sc.onload=res;sc.onerror=()=>rej(new Error('Couldn\u2019t load the online code. Check your connection.'));document.head.appendChild(sc);});
+  return window.supabase;
+}
+async function startOnlineMatch(r){
+  NET={on:true,match:r.match,host:!!r.host,opp:r.opp,ch:null,rp:null,heard:false,oppRdy:false,lastRecv:performance.now(),started:performance.now(),inq:[],out:{},sid:0,sendT:0,reported:false};
+  $('onMsg').textContent='Opponent found: '+r.opp.name+'. Connecting…';
+  try{
+    const lib=await sbLib();
+    if(!SBC)SBC=lib.createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+    const ch=SBC.channel('sb-'+r.match,{config:{broadcast:{self:false}}});
+    ch.on('broadcast',{event:'m'},({payload})=>netRecv(payload));
+    await new Promise((res,rej)=>{
+      const to=setTimeout(()=>rej(new Error('Couldn\u2019t connect to the match.')),12000);
+      ch.subscribe(st=>{if(st==='SUBSCRIBED'){clearTimeout(to);res();}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){clearTimeout(to);rej(new Error('Couldn\u2019t connect to the match.'));}});
+    });
+    NET.ch=ch;
+  }catch(e){netLeave();renderOnline(false);$('onMsg').textContent=e.message+' Try again.';return;}
+  mode=ON.input;ASP=4/3;
+  if(mode==='cam'){P=null;prevL={};lastDet=0;}
+  NET.started=performance.now();NET.lastRecv=NET.started;
+  begin();
+}
+function netSend(o){if(NET.ch){try{const pr=NET.ch.send({type:'broadcast',event:'m',payload:o});if(pr&&pr.catch)pr.catch(()=>{});}catch(_){}}}
+function netClose(){if(NET.ch&&SBC){try{SBC.removeChannel(NET.ch);}catch(_){}}NET.ch=null;}
+function netLeave(){netClose();NET={on:false};}
+function netRecv(m){
+  if(!NET.on||!m||!G||G.phase==='over')return;
+  NET.lastRecv=performance.now();NET.heard=true;
+  switch(m.t){
+    case 'p':NET.rp=m;NET.oppRdy=!!m.r;if(typeof m.hp==='number')O.health=clamp(m.hp,0,100);if(!NET.host)hostSync(m);break;
+    case 's':if(G.phase==='fight')NET.inq.push(m);else netSend({t:'r',id:m.id,o:'dodge',hp:Math.ceil(P.health)});break;
+    case 'r':strikeResult(m);break;
+    case 'b':if(G.phase==='fight')P.health=Math.max(0,P.health-clamp(+m.d||0,0,6));break;
+    case 'go':if(!NET.host&&G.phase==='wait'){G.phase='intro';G.phaseT=2.2;sfx.bell();}break;
+    case 'ko':finish('ko-win');break;
+    case 'end':if(!NET.host)finish('points',m.hg,m.hh);break;
+    case 'bye':finish('forfeit-win');break;
+  }
+}
+/* the guest follows the host's rounds and clock */
+function hostSync(m){
+  if(G.phase==='calib'||G.phase==='over')return;
+  if(m.ph==='intro'&&(G.phase==='wait'||G.phase==='rest')){if(G.phase==='rest')nextRound();else{G.phase='intro';G.phaseT=2.2;}G.round=m.rd;if(G.phaseT>2.2)G.phaseT=2.2;sfx.bell();}
+  else if(m.ph==='fight'&&(G.phase==='wait'||G.phase==='intro'||G.phase==='rest')){if(G.phase==='rest')nextRound();G.round=m.rd;G.phase='fight';sfx.bell();}
+  else if(m.ph==='rest'&&G.phase==='fight'){G.phase='rest';G.phaseT=4;sfx.bell();}
+  if(G.phase==='fight'&&m.ph==='fight'&&Math.abs(G.time-m.tm)>.6)G.time=m.tm;
+}
+function netTick(dt){
+  NET.sendT-=dt;
+  if(NET.sendT<=0){
+    NET.sendT=.125;
+    const w=toWorld({x:P.bodyX,y:P.headY}),h=toWorld({x:P.headX,y:P.headY});
+    netSend({t:'p',x:+w.x.toFixed(3),hx:+(h.x-w.x).toFixed(3),eh:+Lay.eyeH.toFixed(2),b:P.block?1:0,l:P.lean?1:0,hp:Math.ceil(P.health),ph:G.phase,rd:G.round,tm:+G.time.toFixed(1),r:G.phase==='calib'?0:1});
+  }
+  const now=performance.now();
+  if(!NET.heard){if(now-NET.started>25000)finish('nocontest');return;}
+  if(now-NET.lastRecv>10000){finish(G.phase==='wait'||G.phase==='calib'?'nocontest':'forfeit-win');return;}
+  if(NET.host&&G.phase==='wait'&&NET.oppRdy){netSend({t:'go'});G.phase='intro';G.phaseT=2.2;sfx.bell();}
+}
+/* their body, as they send it: they face you, so their right is your left */
+function updOppNet(dt){
+  const R=NET.rp,k=1-Math.exp(-dt*12);
+  if(R){O.x=lerp(O.x,clamp(-R.x,-1.6,1.6),k);O.rhx=lerp(O.rhx,clamp(-R.hx,-.5,.5),k);O.rdrop=lerp(O.rdrop,clamp(1.6-R.eh,-.1,.6),k);O.depthTo=R.l?.9:1;O.guard=R.b?'high':'ready';}
+  O.depth=lerp(O.depth,O.depthTo,1-Math.exp(-dt*6));
+  O.t+=dt;O.blockT-=dt;
+  if(G.phase!=='fight'){while(NET.inq.length){const m=NET.inq.shift();netSend({t:'r',id:m.id,o:'dodge',hp:Math.ceil(P.health)});}if(O.state==='windup'||O.state==='punch')O.state='idle';}
+  if((O.state==='idle'||O.state==='recover'||O.state==='hit')&&NET.inq.length)startRemote(NET.inq.shift());
+  if(O.state==='windup'){if(O.t>=O.tele){O.state='punch';O.t=0;}}
+  else if(O.state==='punch'){if(O.t>=.14){resolveRemote(O.cur);O.state='recover';O.t=0;}}
+  else if(O.state==='recover'){if(O.t>=.3)O.state='idle';}
+  else if(O.state==='hit'){if(O.t>=O.hitT)O.state='idle';}
+}
+function startRemote(m){
+  const mir=h=>h==='L'?'R':'L',kick=m.k==='kick';
+  const type=kick?(m.pt==='legs'?'lowkick':m.pt==='head'?'headkick':'bodykick')
+    :m.pt==='body'?'body':m.pt==='legs'?'lowpunch':m.ty==='upper'?'upper':m.ty==='hook'?(mir(m.h)==='R'?'hookR':'hookL'):'jab';
+  O.type=type;O.hand=kick?null:mir(m.h);O.leg=kick?mir(m.h):null;O.kneeKey=O.leg==='R'?'lk':'rk';
+  const a=aimZone(type);O.zone=a.z;O.safe=a.safe;
+  O.tele=LVL().tele;O.state='windup';O.t=0;O.locked=true;O.feint=false;O.cur=m;sfx.whoosh(.2);
+}
+function resolveRemote(m){
+  const a=ATK[O.type],z=O.zone,d=clamp(+m.d||0,0,40);
+  const tp=a.target==='chest'?chestPt():a.target==='legs'?kneePt(O.kneeKey):{x:P.headX,y:P.headY};
+  let dodged=Math.hypot(tp.x-z.x,(tp.y-z.y)*.75)>z.r,o;
+  if(['upper','body','bodykick','lowkick','lowpunch'].includes(O.type)&&P.lean)dodged=true;
+  if(dodged){
+    o='dodge';say('Dodged!',TEAL);P.power=Math.min(100,P.power+34);G.counterWin=1.3;G.tflash=.5;G.mflash={c:TEAL,t:.6};G.st.dodges++;sfx.whoosh(.6);
+    if(P.power>=100)say('Power punch ready',GOLD);
+  }else if(P.block&&!m.big&&O.type!=='upper'&&a.target!=='legs'){
+    o='block';P.health=Math.max(0,P.health-d*.2);say('Blocked',GRAY);G.mflash={c:GRAY,t:.4};sfx.thud(.35);
+  }else{
+    o='hit';P.health=Math.max(0,P.health-d*(P.block?.5:1));G.st.taken++;
+    say(m.big?'Power punch!':P.block?'Uppercut split your guard':'Hit!',RED);G.flash=.55;G.shake=14;G.mflash={c:RED,t:.6};sfx.thud(1);
+  }
+  netSend({t:'r',id:m.id,o,hp:Math.ceil(P.health)});
+}
+function strikeResult(m){
+  const s=NET.out[m.id];delete NET.out[m.id];
+  if(typeof m.hp==='number')O.health=clamp(m.hp,0,100);
+  if(!s)return;
+  if(m.o==='hit'){
+    hitFx(s.tg,{big:s.big,kind:s.kind});
+    say(s.big?'Power punch!':s.ctr?'Counter!':s.part==='head'?'Head shot':s.part==='body'?'Body shot':s.kind==='kick'?'Leg kick':'Low shot',s.part==='head'||s.big||s.ctr?GOLD:'#ffffff');
+    if(O.state==='idle'){O.state='hit';O.t=0;O.hitT=.3;O.hitDir=Math.random()<.5?-1:1;}
+    comboTally();
+  }else if(m.o==='block'){say('Blocked',GRAY);O.blockT=.28;sfx.thud(.3);}
+  else say(NET.opp.name+' dodged it',GRAY);
+}
+async function reportOnline(outcome){
+  if(NET.reported||!NET.match)return;NET.reported=true;
+  const name=NET.opp.name,match=NET.match;
+  $('endX').textContent='Saving the result…';
+  try{
+    const r=await rpc('sb_report',{p_key:ACC.token,p_match:match,p_outcome:outcome});
+    if(r.status==='done')$('endX').textContent='Your rating: '+r.rating+' ('+(r.change>=0?'+':'')+r.change+')';
+    else if(r.status==='disputed')$('endX').textContent='You and '+name+' reported different results, so ratings didn\u2019t change.';
+    else $('endX').textContent='Result saved. Ratings update when '+name+'\u2019s game confirms it.';
+    rpc('sb_me',{p_key:ACC.token}).then(me=>{ACC.me=me;saveAcc();renderAcct();}).catch(()=>{});
+  }catch(e){$('endX').textContent='Result not saved: '+e.message;}
+}
+
+$('bAcct').addEventListener('click',()=>openAcct());
+$('bEndAcct').addEventListener('click',()=>openAcct('Sign in or create a free account to save this score.'));
+$('acctForm').addEventListener('submit',e=>{e.preventDefault();$('fPass').autocomplete='current-password';doAuth('in');});
+$('bSignup').addEventListener('click',()=>{$('fPass').autocomplete='new-password';doAuth('up');});
+$('bLogout').addEventListener('click',()=>{const t=ACC.token;signedOut();rpc('sb_logout',{p_key:t}).catch(()=>{});closeOverlay('acct');});
+$('bAcctClose').addEventListener('click',()=>{afterLogin=null;closeOverlay('acct');});
+$('bBoards').addEventListener('click',()=>{openOverlay('lb');loadBoard(LBK);});
+$('lbTabs').addEventListener('click',e=>{const b=e.target.closest('[data-lb]');if(b)loadBoard(b.dataset.lb);});
+$('bLbClose').addEventListener('click',()=>closeOverlay('lb'));
+$('bOnline').addEventListener('click',openOnline);
+$('onIn').addEventListener('click',e=>{const b=e.target.closest('[data-in]');if(!b||b.disabled)return;ON.input=b.dataset.in;try{localStorage.setItem('shadowbox.oninput',ON.input);}catch(_){}renderOnline(false);});
+$('bQuick').addEventListener('click',()=>{audioInit();goFull();startSearch('quick');});
+$('bHost').addEventListener('click',()=>{audioInit();goFull();startSearch('host');});
+$('joinForm').addEventListener('submit',e=>{e.preventDefault();const c=$('fCode').value.trim().toUpperCase();if(!/^[A-Z0-9]{5}$/.test(c)){$('onMsg').textContent='Room codes are 5 letters and numbers.';$('fCode').focus();return;}audioInit();goFull();startSearch('join',c);});
+$('bOnBack').addEventListener('click',()=>closeOverlay('online'));
+try{const a=JSON.parse(localStorage.getItem('shadowbox.account')||'null');if(a&&a.token){ACC.token=a.token;ACC.me=a.me||null;}}catch(_){}
+renderAcct();
+if(ACC.token)rpc('sb_me',{p_key:ACC.token}).then(me=>{ACC.me=me;saveAcc();renderAcct();}).catch(()=>{});
 /* test hook, only with ?test in the address: drives the camera pipeline with made-up body points */
 if(/[?&]test\b/.test(location.search))window.__sb={
   startCam(){mode='cam';ASP=4/3;P=null;prevL={};lastDet=0;begin();},
   pose(lm,wl,now){processPose(lm,wl,now);},
   set(o){Object.assign(S,o);renderOpts();},
-  state(){return{G,P,O,V,Lay,S,paused};},
+  state(){return{G,P,O,V,Lay,S,paused,NET,ACC};},
   fn:{keyAim,hitPart}
 };
 requestAnimationFrame(frame);

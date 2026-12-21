@@ -2,7 +2,23 @@
 
 A boxing game you play with your whole body through a webcam, or with the keyboard, mouse or touch. Fight a computer boxer over 3 rounds of 60 seconds. The mirror box in the bottom-right corner shows a red zone where each of his attacks will land.
 
-The whole game is one file, `index.html`, with no build step. Open it in Chrome or Edge, or host it on any https site (camera access needs https). Body tracking uses MediaPipe Pose Landmarker (lite, tasks-vision 0.10.14), downloaded from cdn.jsdelivr.net and storage.googleapis.com on first launch. Video never leaves the player's computer.
+The game is one file, `index.html`, with no build step (plus `vendor/`, a pinned copy of supabase-js for online play). Open it in Chrome or Edge, or host it on any https site (camera access needs https). Body tracking uses MediaPipe Pose Landmarker (lite, tasks-vision 0.10.14), downloaded from cdn.jsdelivr.net and storage.googleapis.com on first launch. Video never leaves the player's computer.
+
+## Accounts, leaderboards and online fights
+
+Anyone can play as a guest. A free account (username and password, no email) saves solo scores to the leaderboard and unlocks online fights against real people: quick match, or a private room code to share with a friend. Online fights use free aim with kicks allowed, run 3 rounds, and change an Elo rating (K = 32).
+
+Data lives in the Supabase project that also hosts the team's other apps, in tables named `sb_…`. The tables are locked (row level security on, no table access for the browser); the page only calls these functions with the public key:
+
+| Function | Does |
+| --- | --- |
+| `sb_signup`, `sb_login`, `sb_logout`, `sb_me` | Accounts. Passwords are bcrypt hashes; a login returns a session token, stored hashed. Five wrong passwords lock the account for a minute. |
+| `sb_submit_solo` | Saves a finished solo fight. The score is worked out on the server from level, result, strikes landed and health left. One save per 15 seconds. |
+| `sb_leaderboard` | Top 25: solo best score, or online rating. |
+| `sb_match` | Matchmaking queue: quick match, host a room code, join a code, cancel. |
+| `sb_report` | Online results. A reported loss settles the match at once; otherwise both games must agree, or the match is marked disputed and no rating changes. |
+
+During an online fight the two games talk over a Supabase Realtime broadcast channel named after the match. Each game owns its own player's health: it sends its body position about 8 times a second and each strike that lands on the opponent as drawn on its screen, and the defender's game decides whether that strike was dodged or blocked. Strikes show up 0.38 s before they land, so they can be slipped. The host's game runs the round clock and the guest's follows it.
 
 ## Levels
 
