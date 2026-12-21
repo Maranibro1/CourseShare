@@ -1422,7 +1422,9 @@ async function reportOnline(outcome){
   const name=NET.opp.name,match=NET.match;
   $('endX').textContent='Saving the result…';
   try{
-    const r=await rpc('sb_report',{p_key:ACC.token,p_match:match,p_outcome:outcome});
+    let r=await rpc('sb_report',{p_key:ACC.token,p_match:match,p_outcome:outcome});
+    /* their game usually reports within a moment: check again before saying it's pending (reporting twice changes nothing) */
+    for(let i=0;i<4&&r.status==='live';i++){await new Promise(res=>setTimeout(res,1500));r=await rpc('sb_report',{p_key:ACC.token,p_match:match,p_outcome:outcome});}
     if(r.status==='done')$('endX').textContent='Your rating: '+r.rating+' ('+(r.change>=0?'+':'')+r.change+')';
     else if(r.status==='disputed')$('endX').textContent='You and '+name+' reported different results, so ratings didn\u2019t change.';
     else $('endX').textContent='Result saved. Ratings update when '+name+'\u2019s game confirms it.';
