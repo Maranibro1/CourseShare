@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+@theme {
+  --color-plum: #2b0f3a;
+  --color-plum-2: #45195c;
+  --color-plum-3: #6b3a85;
+  --color-orange: #ff6a1a;
+  --color-orange-2: #e5550a;
+  --color-sun: #ffc93c;
+  --color-cream: #fbf6ee;
+  --color-cream-2: #f3eadb;
+  --color-ink: #1d1024;
+  --font-display: var(--font-display-family), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-body-family), ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  background: var(--color-cream);
+  color: var(--color-ink);
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  font-family: var(--font-sans);
+}
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-base font-bold transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary { @apply btn bg-orange text-white shadow-sm hover:bg-orange-2; }
+@utility btn-dark { @apply btn bg-plum text-cream hover:bg-plum-2; }
+@utility btn-ghost { @apply btn border-2 border-plum/15 bg-white text-plum hover:border-plum/40; }
+@utility btn-danger { @apply btn border-2 border-red-200 bg-white text-red-700 hover:border-red-400; }
+@utility btn-sm { @apply px-4 py-2 text-sm; }
+@utility card { @apply rounded-3xl bg-white shadow-[0_1px_0_rgba(43,15,58,0.06),0_8px_24px_-12px_rgba(43,15,58,0.25)]; }
+@utility field { @apply block w-full rounded-2xl border-2 border-plum/10 bg-white px-4 py-3 text-base text-ink outline-none transition placeholder:text-plum/35 focus:border-orange; }
+@utility label { @apply mb-1.5 block text-sm font-bold text-plum; }
+@utility hint { @apply mt-1 text-sm text-plum/60; }
+@utility chip { @apply inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold; }

@@ -1,0 +1,31 @@
+-- Sample listings, clearly marked as samples. They show how the feed looks and can't be applied to.
+-- Remove them any time with: delete from public.listings where is_sample;
+insert into public.listings (owner_id, kind, category, subcategory, title, description, city, price_cents, starts_on, ends_on, photos, is_sample)
+values
+  (null, 'offer', 'ad_space', 'bus', 'Full side of a city bus for 4 weeks',
+   'One full side panel on a 33-seat bus running the CBD to Westlands route, about 14 trips a day. Price covers 4 weeks of display. You supply the print-ready design; printing and fitting are included.',
+   'Nairobi', 12000000, current_date + 14, current_date + 42, array['/samples/bus.svg'], true),
+  (null, 'offer', 'ad_space', 'shop_wall', 'Painted wall beside a busy market entrance',
+   'A 6 m by 3 m outside wall facing the main pedestrian entrance of a market, seen by thousands of shoppers a day. Rent it for one month; a local sign painter can paint your design.',
+   'Nairobi', 4500000, current_date + 7, current_date + 37, array['/samples/wall.svg'], true),
+  (null, 'offer', 'ad_space', 'livestream', '60-second ad slot on a weekly football livestream',
+   'We stream local league matches every Saturday to about 8,000 live viewers. We will read your sponsor message and show your logo for 60 seconds at half time.',
+   'Nairobi', 1500000, current_date + 5, null, array['/samples/livestream.svg'], true),
+  (null, 'need', 'people', 'athlete', 'Brand needs a local runner for a sportswear campaign',
+   'A sportswear brand is looking for a local distance runner for a one-day photo shoot and three social media posts. Must be comfortable on camera.',
+   'Nairobi', 6000000, current_date + 20, current_date + 20, array['/samples/athlete.svg'], true),
+  (null, 'offer', 'people', 'musician', 'Afro-pop singer available for brand jingles and events',
+   'Singer and songwriter with 40k followers. Available to write and record a 30-second jingle or perform a 45-minute set at a launch event.',
+   'Nairobi', 8000000, null, null, array['/samples/musician.svg'], true),
+  (null, 'need', 'media_teams', 'film_crew', 'Need a two-person film crew for a product launch',
+   'We need a camera operator and a sound person for a half-day product launch, plus a 90-second edited highlight video delivered within a week.',
+   'Nairobi', 9000000, current_date + 10, current_date + 10, array['/samples/filmcrew.svg'], true),
+  (null, 'offer', 'media_teams', 'storyteller', 'Storyteller and photographer for brand stories',
+   'I interview your customers or team and turn it into a short written story with 10 edited photos, ready for your website and social media.',
+   'Nairobi', 3500000, null, null, array['/samples/storyteller.svg'], true),
+  (null, 'need', 'sponsorships', 'talent_seeking', 'Young boxer looking for a season sponsor',
+   'Amateur boxer heading to the national championships. Looking for a sponsor to cover gear and travel. In return: your logo on my robe and shorts, and posts after every fight.',
+   'Nairobi', 15000000, current_date + 30, current_date + 210, array['/samples/boxer.svg'], true),
+  (null, 'offer', 'sponsorships', 'brand_offer', 'Drinks brand offers sponsorship to local creators',
+   'A drinks brand will sponsor three local creators for two months: product, a monthly fee and a launch event invite. Apply with your audience size and content ideas.',
+   'Nairobi', 5000000, current_date + 14, current_date + 74, array['/samples/drinks.svg'], true);
