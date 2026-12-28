@@ -10,6 +10,8 @@ If the AI is unsure, or anyone raises a problem, the money stays held and a staf
 
 The rules the app follows are in [CLAUDE.md](CLAUDE.md).
 
+**Live site:** https://media-sponsorship.vercel.app (test mode: no real money moves).
+
 ---
 
 ## Where things live
@@ -85,7 +87,7 @@ npm test
 `npm test` runs unit tests (AI checks, amounts, dates) and database tests. The database tests talk to the real
 Supabase project and need four confirmed test accounts with the emails `test-alice@kazitest.dev`,
 `test-bob@kazitest.dev`, `test-carol@kazitest.dev` and `test-staff@kazitest.dev`, all with the password in
-`TEST_PASSWORD`, all confirmed as 18+, and `test-staff` made staff. Without them those tests are skipped.
+`TEST_PASSWORD`, all confirmed as 18+, and `test-staff` made staff. Leave `TEST_PASSWORD` unset to skip them.
 They create test deals, so run them on a copy of the database, not the one real users are on.
 
 ## Switching to Stripe (still test mode)
